@@ -1,0 +1,22 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+  <p><strong>Employee:</strong> {{ application.employee.employee_code }} — {{ application.employee.name }}</p>
+  <p><strong>Leave:</strong> {{ application.leave_type.name }}</p>
+  <p><strong>Dates:</strong> {{ application.from_date }} to {{ application.to_date }}</p>
+  <p><strong>Current status:</strong> {{ application.get_status_display }}</p>
+  {% if application.validation_issues %}
+    <div class="errornote">
+      <p>Rule checks to review:</p>
+      <ul>{% for issue in application.validation_issues %}<li>{{ issue }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit" class="default">Apply workflow action</button>
+    <a href="{% url 'admin:leave_leaveapplication_change' application.pk %}">Cancel</a>
+  </form>
+{% endblock %}

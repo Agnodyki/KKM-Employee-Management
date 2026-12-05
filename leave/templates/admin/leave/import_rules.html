@@ -1,0 +1,52 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+  <p>Every imported rule must have an effective date and order reference. No unverified values are supplied by the system.</p>
+
+  {% if errors %}
+    <div class="errornote">
+      <ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+
+  {% if preview_rows %}
+    <h2>Preview: {{ preview_rows|length }} dated rules</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Code</th><th>Name</th><th>Effective from</th>
+          <th>Categories</th><th>Unit</th><th>Credit rule</th>
+          <th>Pay effect</th><th>Order reference</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in preview_rows %}
+          <tr>
+            <td>{{ row.code }}</td>
+            <td>{{ row.name }}</td>
+            <td>{{ row.effective_from }}</td>
+            <td>{{ row.category_codes|join:", " }}</td>
+            <td>{{ row.unit }}</td>
+            <td>{{ row.credit_rule }}</td>
+            <td>{{ row.pay_effect }}</td>
+            <td>{{ row.order_reference }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="signed_preview" value="{{ signed_preview }}">
+      <button type="submit" name="confirm" value="1" class="default">Import these rules</button>
+      <a href="{% url 'admin:leave_leavetype_import' %}">Cancel</a>
+    </form>
+  {% else %}
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button type="submit" class="default">Validate and preview</button>
+    </form>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,6 @@
+{% extends "admin/change_list.html" %}
+
+{% block object-tools-items %}
+  <li><a href="{% url 'admin:leave_leaveledger_reports' %}">Leave reports</a></li>
+  {{ block.super }}
+{% endblock %}

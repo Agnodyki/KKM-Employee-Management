@@ -1,6 +1,6 @@
 # KKM Employee and Salary Management
 
-Version: 0.1.1
+Version: 0.1.2
 
 Python/Django application for Kerala Kalamandalam employee and salary management.
 
@@ -74,3 +74,26 @@ schedules can be downloaded as PDF or Excel for each deduction type.
 Slab rules require the administrator to choose their basis (basic pay, basic
 plus DA, or gross credits) and enter approved amount bands; no basis or bands
 are assumed by default.
+
+## Leave module
+
+The Leave app is switchable and depends only on Core and Employee. Its initial
+rule sets and requested leave-type names are empty placeholders marked **To be
+confirmed**. No leave days, credits, limits, ratios, or holiday calendar are
+preloaded. Confirm each rule's effective dates, categories, and order reference
+before using it. Confirmed rules are preserved as dated versions, and changes
+are recorded in the audit log.
+
+Administrators can maintain category defaults, employee-specific rule sets,
+holiday dates, leave combinations, and workflow groups in Django Admin. The
+leave-rule `.xlsx` import validates and previews rows before saving. Applications
+are checked for configured limits, balances, combinations, and date overlaps;
+sanctioning authorities must record a reason when overriding a failed check.
+Ledger balances are calculated from immutable dated entries, with corrections
+entered as new rows. Year-end and half-year processing can add configured
+credits and lapses; duty-day credits require an explicit duty-days record.
+
+When both Leave and Salary are enabled, sanctioned no-pay and half-pay leave
+feeds the salary month's loss-of-pay and half-pay calculations. Half-pay basis
+must be configured on each applicable leave rule. Leave register, employee
+balance, and month-wise summary reports are available as Excel downloads.

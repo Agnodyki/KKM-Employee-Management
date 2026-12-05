@@ -65,6 +65,17 @@ def calculate_loss_of_pay_amount(monthly_pay, lop_days, calendar_days, rounding_
     )
 
 
+def calculate_half_pay_amount(monthly_pay, leave_days, calendar_days, rounding_rule):
+    if monthly_pay < 0:
+        raise ValidationError('Monthly pay cannot be negative.')
+    return calculate_loss_of_pay_amount(
+        Decimal(monthly_pay) * Decimal('0.5'),
+        leave_days,
+        calendar_days,
+        rounding_rule,
+    )
+
+
 def _issue(employee, reason):
     return {
         'employee_code': employee.employee_code,
@@ -114,6 +125,10 @@ def process_salary_month(salary_month, actor):
 
     deductions_enabled = Module.objects.filter(
         app_label='deductions',
+        enabled=True,
+    ).exists()
+    leave_enabled = Module.objects.filter(
+        app_label='leave',
         enabled=True,
     ).exists()
     if deductions_enabled:
@@ -172,10 +187,49 @@ def process_salary_month(salary_month, actor):
             continue
 
         lop_days = employee_inputs.get(employee.pk, 0)
-        if lop_days > calendar_days:
+        manual_lop_days = lop_days
+        half_pay_days = Decimal('0')
+        leave_adjustments = {
+            'no_pay_days': Decimal('0'),
+            'half_pay_days': Decimal('0'),
+            'half_pay_adjustments': [],
+            'application_ids': [],
+            'issues': [],
+        }
+        manual_credit_total = 0
+        if deductions_enabled or leave_enabled:
+            manual_credit_total = (
+                SalaryLine.objects.filter(
+                    salary_month=month,
+                    employee=employee,
+                    side=SalaryLine.Side.CREDIT,
+                    is_manual=True,
+                ).aggregate(total=Sum('amount'))['total']
+                or 0
+            )
+        if leave_enabled:
+            from leave.services import salary_leave_adjustments
+            from leave.models import LeaveType
+
+            leave_adjustments = salary_leave_adjustments(
+                employee,
+                month_start,
+                month_end,
+            )
+            if leave_adjustments['issues']:
+                issues.append(
+                    _issue(employee, '; '.join(leave_adjustments['issues']))
+                )
+                continue
+            half_pay_days = leave_adjustments['half_pay_days']
+            lop_days = Decimal(manual_lop_days) + leave_adjustments['no_pay_days']
+        if lop_days + half_pay_days > calendar_days:
             issues.append(_issue(
                 employee,
-                f'Loss-of-pay days exceed the {calendar_days} calendar days in this month.',
+                (
+                    'Manual and approved leave days exceed the '
+                    f'{calendar_days} calendar days in this month.'
+                ),
             ))
             continue
 
@@ -222,15 +276,6 @@ def process_salary_month(salary_month, actor):
         ]
         loan_recoveries = []
         if deductions_enabled:
-            manual_credit_total = (
-                SalaryLine.objects.filter(
-                    salary_month=month,
-                    employee=employee,
-                    side=SalaryLine.Side.CREDIT,
-                    is_manual=True,
-                ).aggregate(total=Sum('amount'))['total']
-                or 0
-            )
             deduction_lines, loan_recoveries, deduction_issue = (
                 build_employee_deduction_lines(
                     employee=employee,
@@ -252,6 +297,17 @@ def process_salary_month(salary_month, actor):
                 calendar_days,
                 rounding_rule,
             )
+            lop_snapshot = {
+                'loss_of_pay_days': str(lop_days) if leave_enabled else lop_days,
+                'calendar_days': calendar_days,
+                'rounding_rule': rounding_rule,
+            }
+            if leave_enabled:
+                lop_snapshot.update({
+                    'manual_loss_of_pay_days': manual_lop_days,
+                    'approved_no_pay_days': str(leave_adjustments['no_pay_days']),
+                    'leave_application_ids': leave_adjustments['application_ids'],
+                })
             new_lines.append(SalaryLine(
                 employee=employee,
                 salary_month=month,
@@ -260,10 +316,49 @@ def process_salary_month(salary_month, actor):
                 amount=lop_amount,
                 head_order=0,
                 rate_label='Calendar days',
+                calculation_snapshot=lop_snapshot,
+            ))
+        half_pay_groups = {}
+        for adjustment in leave_adjustments['half_pay_adjustments']:
+            group = half_pay_groups.setdefault(
+                adjustment['basis'],
+                {
+                    'days': Decimal('0'),
+                    'application_ids': [],
+                    'basis_name': adjustment['basis_name'],
+                },
+            )
+            group['days'] += adjustment['days']
+            group['application_ids'].append(adjustment['application_id'])
+        for basis, adjustment in half_pay_groups.items():
+            if basis == LeaveType.HalfPayBasis.BASIC:
+                half_pay_base = basic_pay
+            elif basis == LeaveType.HalfPayBasis.BASIC_PLUS_DA:
+                half_pay_base = basic_pay + da_amount
+            elif basis == LeaveType.HalfPayBasis.GROSS_CREDITS:
+                half_pay_base = basic_pay + da_amount + manual_credit_total
+            else:
+                raise ValidationError('Unknown half-pay salary basis.')
+            half_pay_amount = calculate_half_pay_amount(
+                half_pay_base,
+                adjustment['days'],
+                calendar_days,
+                rounding_rule,
+            )
+            new_lines.append(SalaryLine(
+                employee=employee,
+                salary_month=month,
+                side=SalaryLine.Side.DEBIT,
+                head_name=f'Half Pay Leave - {adjustment["basis_name"]}',
+                amount=half_pay_amount,
+                head_order=1,
+                rate_label=f'{adjustment["basis_name"]} basis',
                 calculation_snapshot={
-                    'loss_of_pay_days': lop_days,
+                    'half_pay_leave_days': str(adjustment['days']),
                     'calendar_days': calendar_days,
+                    'pay_reduction_factor': '0.5',
                     'rounding_rule': rounding_rule,
+                    'leave_application_ids': adjustment['application_ids'],
                 },
             ))
         included_employee_ids.append(employee.pk)

@@ -1,0 +1,9 @@
+{% extends "admin/change_form.html" %}
+{% load i18n %}
+
+{% block object-tools-items %}
+  {% if original and original.status == "applied" or original and original.status == "recommended" or original and original.status == "sanctioned" %}
+    <li><a href="{% url 'admin:leave_leaveapplication_workflow' original.pk %}">Process application</a></li>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

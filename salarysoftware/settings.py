@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     'payscale',
     'salary',
     'deductions',
+    'leave',
 ]
 
 PASSWORD_HASHERS = [

@@ -1,0 +1,12 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+  <p>Enter the dates from the approved leave-credit calendar. The system will not assume a year-end or half-year date.</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit" class="default">Validate and process period</button>
+  </form>
+{% endblock %}
