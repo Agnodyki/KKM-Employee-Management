@@ -43,7 +43,7 @@ def _month_employee_data(month):
             SalaryLine.objects.filter(
                 salary_month=month,
                 employee=employee,
-            ).order_by('side', 'head_name')
+            ).order_by('side', 'head_order', 'head_name')
         )
         basic_line = next(
             (

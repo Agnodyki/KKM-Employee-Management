@@ -112,6 +112,19 @@ def process_salary_month(salary_month, actor):
     if rounding_rule not in ROUNDING_MODES:
         raise ValidationError('Configure a valid salary rounding rule.')
 
+    deductions_enabled = Module.objects.filter(
+        app_label='deductions',
+        enabled=True,
+    ).exists()
+    if deductions_enabled:
+        from deductions.services import (
+            build_employee_deduction_lines,
+            record_loan_recoveries,
+            rollback_month_loan_recoveries,
+        )
+
+        rollback_month_loan_recoveries(month, actor)
+
     month_start, month_end, calendar_days = _salary_month_bounds(month)
     active_employees = list(
         Employee.objects.filter(status__kind='status', status__code='active')
@@ -126,6 +139,7 @@ def process_salary_month(salary_month, actor):
     new_lines = []
     issues = []
     included_employee_ids = []
+    loan_recovery_data = []
     for employee in active_employees:
         if employee.date_of_joining > month_end:
             issues.append(_issue(employee, 'Employee joined after this salary month.'))
@@ -178,13 +192,14 @@ def process_salary_month(salary_month, actor):
             'cell_number': cell.cell_number,
             'cell_verification_status': cell.verification_status,
         }
-        new_lines.extend((
+        employee_lines = [
             SalaryLine(
                 employee=employee,
                 salary_month=month,
                 side=SalaryLine.Side.CREDIT,
                 head_name='Basic Pay',
                 amount=basic_pay,
+                head_order=0,
                 rate_or_percentage=Decimal(basic_pay),
                 rate_label='Basic pay from assigned cell',
                 calculation_snapshot=snapshot,
@@ -195,6 +210,7 @@ def process_salary_month(salary_month, actor):
                 side=SalaryLine.Side.CREDIT,
                 head_name='DA',
                 amount=da_amount,
+                head_order=1,
                 rate_or_percentage=da_percentage,
                 rate_label='DA percentage',
                 calculation_snapshot={
@@ -203,7 +219,32 @@ def process_salary_month(salary_month, actor):
                     'rounding_rule': rounding_rule,
                 },
             ),
-        ))
+        ]
+        loan_recoveries = []
+        if deductions_enabled:
+            manual_credit_total = (
+                SalaryLine.objects.filter(
+                    salary_month=month,
+                    employee=employee,
+                    side=SalaryLine.Side.CREDIT,
+                    is_manual=True,
+                ).aggregate(total=Sum('amount'))['total']
+                or 0
+            )
+            deduction_lines, loan_recoveries, deduction_issue = (
+                build_employee_deduction_lines(
+                    employee=employee,
+                    salary_month=month,
+                    basic_pay=basic_pay,
+                    da_amount=da_amount,
+                    gross_credits=basic_pay + da_amount + manual_credit_total,
+                    rounding_rule=rounding_rule,
+                )
+            )
+            if deduction_issue:
+                issues.append(_issue(employee, deduction_issue))
+                continue
+            employee_lines.extend(deduction_lines)
         if lop_days:
             lop_amount = calculate_loss_of_pay_amount(
                 basic_pay + da_amount,
@@ -217,6 +258,7 @@ def process_salary_month(salary_month, actor):
                 side=SalaryLine.Side.DEBIT,
                 head_name='Loss of Pay',
                 amount=lop_amount,
+                head_order=0,
                 rate_label='Calendar days',
                 calculation_snapshot={
                     'loss_of_pay_days': lop_days,
@@ -225,12 +267,27 @@ def process_salary_month(salary_month, actor):
                 },
             ))
         included_employee_ids.append(employee.pk)
+        new_lines.extend(employee_lines)
+        loan_recovery_data.extend(loan_recoveries)
 
-    SalaryLine.objects.filter(
+    existing_calculated_lines = SalaryLine.objects.filter(
         salary_month=month,
         is_manual=False,
-    ).delete()
+    )
+    if deductions_enabled:
+        existing_calculated_lines.delete()
+    else:
+        preserved_line_ids = [
+            line.pk
+            for line in existing_calculated_lines
+            if line.side == SalaryLine.Side.EMPLOYER
+            or 'deduction_type_code' in line.calculation_snapshot
+            or 'loan_account_id' in line.calculation_snapshot
+        ]
+        existing_calculated_lines.exclude(pk__in=preserved_line_ids).delete()
     SalaryLine.objects.bulk_create(new_lines)
+    if deductions_enabled:
+        record_loan_recoveries(month, loan_recovery_data, actor)
 
     month.status = SalaryMonth.Status.PROCESSED
     month.processed_by = actor
@@ -337,7 +394,7 @@ def get_month_totals(salary_month, employee_id):
     for item in totals:
         if item['side'] == SalaryLine.Side.CREDIT:
             credits = item['total'] or 0
-        else:
+        elif item['side'] == SalaryLine.Side.DEBIT:
             debits = item['total'] or 0
     return {
         'gross': credits,

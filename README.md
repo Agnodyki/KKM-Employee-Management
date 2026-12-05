@@ -1,6 +1,6 @@
 # KKM Employee and Salary Management
 
-Version: 0.1.0
+Version: 0.1.1
 
 Python/Django application for Kerala Kalamandalam employee and salary management.
 
@@ -57,3 +57,20 @@ payroll treatment needs confirmation before go-live.
 After review, lock the processed month. Corrections require an Admin-approved
 reason and are recorded in the audit log. Admin exports one-page-per-employee
 payslips, pay-bill PDF/Excel files, and a bank-transfer Excel statement.
+
+## Deductions module
+
+The Deductions app is switchable and requires Core, Employee, and Salary.
+Its example deduction types are listed in Admin with no rates and are marked
+**Rate to be confirmed**. Configure and confirm an effective-dated rule and
+order reference before it is used. Employee deductions support date ranges,
+optional approved overrides, and reference numbers. Unconfigured deductions
+block that employee's salary processing with a clear message.
+
+NPS employer contributions are stored separately from salary credits and
+debits. Loan recoveries are tracked against each account balance, stop at zero,
+and show a planned and recovered installment schedule in Admin. Remittance
+schedules can be downloaded as PDF or Excel for each deduction type.
+Slab rules require the administrator to choose their basis (basic pay, basic
+plus DA, or gross credits) and enter approved amount bands; no basis or bands
+are assumed by default.
