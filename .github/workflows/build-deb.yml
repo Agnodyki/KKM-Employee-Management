@@ -1,6 +1,6 @@
 name: Build Ubuntu deb
 
-on:
+"on":
   push:
     branches:
       - main
@@ -14,8 +14,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    permissions:
-      contents: read
     steps:
       - name: Check out source
         uses: actions/checkout@v4
