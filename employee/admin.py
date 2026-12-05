@@ -1,0 +1,152 @@
+from django.contrib import admin
+from django.db.models import Q
+
+from core.models import AuditLog
+
+from .models import (
+    Department,
+    Designation,
+    Employee,
+    EmployeeOption,
+    RetirementAgeRule,
+)
+
+
+class AuditedEmployeeAdmin(admin.ModelAdmin):
+    def save_model(self, request, obj, form, change):
+        created = not change
+        super().save_model(request, obj, form, change)
+        AuditLog.objects.create(
+            actor=request.user,
+            action=(
+                f'{obj._meta.model_name}.created'
+                if created
+                else f'{obj._meta.model_name}.updated'
+            ),
+            app_label='employee',
+            object_id=str(obj.pk),
+            details={'changed_fields': list(form.changed_data)},
+        )
+
+
+@admin.register(Employee)
+class EmployeeAdmin(AuditedEmployeeAdmin):
+    list_display = (
+        'employee_code',
+        'name',
+        'category',
+        'designation',
+        'department',
+        'status',
+        'retirement_date',
+    )
+    list_filter = ('category', 'status', 'department')
+    search_fields = ('employee_code', 'pen', 'name')
+    readonly_fields = ('retirement_date', 'is_phd_holder', 'created_at', 'updated_at')
+    fieldsets = (
+        ('Identity', {
+            'fields': (
+                'employee_code', 'pen', 'salutation', 'name',
+                'date_of_birth', 'sex', 'is_phd_holder', 'phd_date',
+            ),
+        }),
+        ('Contact', {
+            'fields': ('address', 'phone', 'email'),
+        }),
+        ('Bank details', {
+            'fields': ('pan', 'bank_name', 'account_number', 'ifsc'),
+        }),
+        ('Employment', {
+            'fields': (
+                'date_of_joining', 'date_of_confirmation', 'retirement_date',
+                'category', 'designation', 'department', 'status',
+            ),
+        }),
+        ('Record timestamps', {
+            'fields': ('created_at', 'updated_at'),
+        }),
+    )
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related(
+            'salutation',
+            'sex',
+            'category',
+            'designation',
+            'department',
+            'status',
+        )
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        option_kinds = {
+            'salutation': EmployeeOption.Kind.SALUTATION,
+            'sex': EmployeeOption.Kind.SEX,
+            'category': EmployeeOption.Kind.CATEGORY,
+            'status': EmployeeOption.Kind.STATUS,
+        }
+        kind = option_kinds.get(db_field.name)
+        if kind:
+            queryset = EmployeeOption.objects.filter(kind=kind, enabled=True)
+            resolver_match = getattr(request, 'resolver_match', None)
+            object_id = (
+                resolver_match.kwargs.get('object_id')
+                if resolver_match is not None
+                else None
+            )
+            employee = self.get_object(request, object_id) if object_id else None
+            if employee:
+                current_option_id = getattr(employee, f'{db_field.name}_id')
+                queryset = EmployeeOption.objects.filter(kind=kind).filter(
+                    Q(enabled=True) | Q(pk=current_option_id)
+                )
+            kwargs['queryset'] = queryset
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(EmployeeOption)
+class EmployeeOptionAdmin(AuditedEmployeeAdmin):
+    list_display = ('kind', 'label', 'code', 'enabled', 'sort_order')
+    list_filter = ('kind', 'enabled')
+    list_editable = ('enabled', 'sort_order')
+    search_fields = ('label', 'code')
+
+    def get_readonly_fields(self, request, obj=None):
+        if obj:
+            return ('kind', 'code')
+        return ()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Department)
+class DepartmentAdmin(AuditedEmployeeAdmin):
+    list_display = ('name', 'enabled')
+    list_editable = ('enabled',)
+    search_fields = ('name',)
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Designation)
+class DesignationAdmin(AuditedEmployeeAdmin):
+    list_display = ('name', 'enabled')
+    list_editable = ('enabled',)
+    search_fields = ('name',)
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(RetirementAgeRule)
+class RetirementAgeRuleAdmin(AuditedEmployeeAdmin):
+    list_display = ('age_years', 'effective_from', 'effective_to', 'order_reference')
+    list_filter = ('effective_from',)
+    ordering = ('-effective_from',)
+
+    def has_delete_permission(self, request, obj=None):
+        return False

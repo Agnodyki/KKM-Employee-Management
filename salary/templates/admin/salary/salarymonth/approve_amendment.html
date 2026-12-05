@@ -1,0 +1,12 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+  <p>Approval reopens the month for corrections. It must be processed and locked again.</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit" class="default">Approve and reopen</button>
+    <a href="{% url 'admin:salary_salarymonth_change' month.pk %}">Cancel</a>
+  </form>
+{% endblock %}

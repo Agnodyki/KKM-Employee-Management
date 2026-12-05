@@ -1,0 +1,54 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+  <p>
+    Use a workbook with one sheet named <strong>Pay Matrix</strong> and these
+    exact headings: Level Code, Cell Number, Basic Pay, Verification Status.
+    Existing cells cannot be overwritten; create a new dated scale version to
+    replace old matrix data.
+  </p>
+
+  {% if errors %}
+    <ul class="errorlist">
+      {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+
+  {% if preview_rows %}
+    <h2>Preview ({{ preview_rows|length }} cells)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Level</th>
+          <th>Cell</th>
+          <th>Basic pay</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in preview_rows %}
+          <tr>
+            <td>{{ row.level_code }}</td>
+            <td>{{ row.cell_number }}</td>
+            <td>{{ row.basic_pay }}</td>
+            <td>{{ row.verification_status_label }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="signed_preview" value="{{ signed_preview }}">
+      <button type="submit" name="confirm" value="1" class="default">Save these cells</button>
+      <a href="{% url 'admin:payscale_paymatrix_import' %}">Cancel</a>
+    </form>
+  {% else %}
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button type="submit" class="default">Validate and preview</button>
+    </form>
+  {% endif %}
+{% endblock %}

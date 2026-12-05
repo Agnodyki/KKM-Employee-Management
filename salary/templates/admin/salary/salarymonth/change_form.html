@@ -1,0 +1,20 @@
+{% extends "admin/change_form.html" %}
+
+{% block object-tools-items %}
+  {{ block.super }}
+  {% if original and original.status != "locked" %}
+    <li><a href="{% url 'admin:salary_salarymonth_process' original.pk %}">Process salaries</a></li>
+  {% endif %}
+  {% if original and original.status == "processed" and not original.processing_issues %}
+    <li><a href="{% url 'admin:salary_salarymonth_lock' original.pk %}">Lock month</a></li>
+  {% endif %}
+  {% if original and original.status == "locked" and perms.salary.approve_locked_salary_month %}
+    <li><a href="{% url 'admin:salary_salarymonth_approve_amendment' original.pk %}">Approve amendment</a></li>
+  {% endif %}
+  {% if original and original.status != "draft" %}
+    <li><a href="{% url 'admin:salary_salarymonth_payslips' original.pk %}">Payslips PDF</a></li>
+    <li><a href="{% url 'admin:salary_salarymonth_pay_bill_excel' original.pk %}">Pay bill Excel</a></li>
+    <li><a href="{% url 'admin:salary_salarymonth_pay_bill_pdf' original.pk %}">Pay bill PDF</a></li>
+    <li><a href="{% url 'admin:salary_salarymonth_bank_transfers' original.pk %}">Bank transfer Excel</a></li>
+  {% endif %}
+{% endblock %}

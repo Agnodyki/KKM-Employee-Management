@@ -1,0 +1,403 @@
+from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.http import HttpResponseRedirect
+from django.shortcuts import get_object_or_404, render
+from django.urls import path, reverse
+from django.utils import timezone
+
+from core.models import AuditLog, Module
+
+from .forms import AmendmentApprovalForm
+from .models import (
+    SalaryConfiguration,
+    SalaryEmployeeInput,
+    SalaryLine,
+    SalaryMonth,
+    SalaryMonthApproval,
+)
+from .reports import (
+    bank_transfer_excel,
+    pay_bill_excel,
+    pay_bill_pdf,
+    payslips_pdf,
+)
+from .services import (
+    approve_locked_month_amendment,
+    authorize_salary_admin,
+    lock_salary_month,
+    process_salary_month,
+)
+
+
+class SalaryAdmin(admin.ModelAdmin):
+    def has_module_permission(self, request):
+        return (
+            super().has_module_permission(request)
+            and Module.objects.filter(app_label='salary', enabled=True).exists()
+        )
+
+    def save_model(self, request, obj, form, change):
+        created = not change
+        super().save_model(request, obj, form, change)
+        AuditLog.objects.create(
+            actor=request.user,
+            action=(
+                f'{obj._meta.model_name}.created'
+                if created
+                else f'{obj._meta.model_name}.updated'
+            ),
+            app_label='salary',
+            object_id=str(obj.pk),
+            details={'changed_fields': list(form.changed_data)},
+        )
+
+
+@admin.register(SalaryMonth)
+class SalaryMonthAdmin(SalaryAdmin):
+    change_form_template = 'admin/salary/salarymonth/change_form.html'
+    list_display = (
+        'month',
+        'status',
+        'processed_employee_count',
+        'locked_by',
+        'locked_at',
+    )
+    list_filter = ('status', 'month')
+    readonly_fields = (
+        'status',
+        'locked_by',
+        'locked_at',
+        'processed_by',
+        'processed_at',
+        'processed_employee_ids',
+        'processing_issues',
+        'created_at',
+        'updated_at',
+    )
+    fieldsets = (
+        (None, {'fields': ('month', 'status')}),
+        ('Processing result', {
+            'fields': (
+                'processed_by',
+                'processed_at',
+                'processed_employee_ids',
+                'processing_issues',
+            ),
+        }),
+        ('Lock details', {'fields': ('locked_by', 'locked_at')}),
+        ('Record timestamps', {'fields': ('created_at', 'updated_at')}),
+    )
+
+    def get_readonly_fields(self, request, obj=None):
+        if obj and obj.status == SalaryMonth.Status.LOCKED:
+            return tuple(field.name for field in self.model._meta.fields)
+        if obj and obj.status == SalaryMonth.Status.PROCESSED:
+            return (*super().get_readonly_fields(request, obj), 'month')
+        return super().get_readonly_fields(request, obj)
+
+    def get_urls(self):
+        custom = [
+            path(
+                '<path:object_id>/process/',
+                self.admin_site.admin_view(self.process_view),
+                name='salary_salarymonth_process',
+            ),
+            path(
+                '<path:object_id>/lock/',
+                self.admin_site.admin_view(self.lock_view),
+                name='salary_salarymonth_lock',
+            ),
+            path(
+                '<path:object_id>/approve-amendment/',
+                self.admin_site.admin_view(self.approve_amendment_view),
+                name='salary_salarymonth_approve_amendment',
+            ),
+            path(
+                '<path:object_id>/payslips.pdf',
+                self.admin_site.admin_view(self.payslips_view),
+                name='salary_salarymonth_payslips',
+            ),
+            path(
+                '<path:object_id>/pay-bill.xlsx',
+                self.admin_site.admin_view(self.pay_bill_excel_view),
+                name='salary_salarymonth_pay_bill_excel',
+            ),
+            path(
+                '<path:object_id>/pay-bill.pdf',
+                self.admin_site.admin_view(self.pay_bill_pdf_view),
+                name='salary_salarymonth_pay_bill_pdf',
+            ),
+            path(
+                '<path:object_id>/bank-transfers.xlsx',
+                self.admin_site.admin_view(self.bank_transfer_view),
+                name='salary_salarymonth_bank_transfers',
+            ),
+        ]
+        return custom + super().get_urls()
+
+    def processed_employee_count(self, obj):
+        return len(obj.processed_employee_ids)
+
+    processed_employee_count.short_description = 'Processed employees'
+
+    def save_model(self, request, obj, form, change):
+        if change and obj.status == SalaryMonth.Status.LOCKED:
+            raise PermissionDenied(
+                'Use Admin approval before changing a locked salary month.'
+            )
+        super().save_model(request, obj, form, change)
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def _month_for_request(self, request, object_id, *, change=True):
+        month = get_object_or_404(SalaryMonth, pk=object_id)
+        if not self.has_view_or_change_permission(request, month):
+            raise PermissionDenied
+        if change and not self.has_change_permission(request, month):
+            raise PermissionDenied
+        return month
+
+    def process_view(self, request, object_id):
+        month = self._month_for_request(request, object_id)
+        if request.method == 'POST':
+            try:
+                result = process_salary_month(month, request.user)
+            except ValidationError as exc:
+                self.message_user(request, '; '.join(exc.messages), messages.ERROR)
+            else:
+                self.message_user(
+                    request,
+                    (
+                        f'Processed {result["processed_employee_count"]} employees; '
+                        f'{result["skipped_employee_count"]} skipped.'
+                    ),
+                    messages.SUCCESS if not result['issues'] else messages.WARNING,
+                )
+                for issue in result['issues']:
+                    self.message_user(
+                        request,
+                        (
+                            f'{issue["employee_code"]} ({issue["employee_name"]}): '
+                            f'{issue["reason"]}'
+                        ),
+                        messages.WARNING,
+                    )
+            return HttpResponseRedirect(
+                reverse('admin:salary_salarymonth_change', args=(month.pk,))
+            )
+        return render(request, 'admin/salary/salarymonth/action.html', {
+            **self.admin_site.each_context(request),
+            'title': f'Process salary for {month}',
+            'message': (
+                'Processing replaces calculated lines, keeps manual lines, '
+                'and lists employees who are missing required pay data.'
+            ),
+            'opts': self.model._meta,
+            'month': month,
+            'action_label': 'Process salary month',
+        })
+
+    def lock_view(self, request, object_id):
+        month = self._month_for_request(request, object_id)
+        if request.method == 'POST':
+            try:
+                lock_salary_month(month, request.user)
+            except ValidationError as exc:
+                self.message_user(request, '; '.join(exc.messages), messages.ERROR)
+            else:
+                self.message_user(request, f'{month} is now locked.', messages.SUCCESS)
+            return HttpResponseRedirect(
+                reverse('admin:salary_salarymonth_change', args=(month.pk,))
+            )
+        return render(request, 'admin/salary/salarymonth/action.html', {
+            **self.admin_site.each_context(request),
+            'title': f'Lock salary for {month}',
+            'message': (
+                'Locking prevents edits. Processing issues must be resolved first.'
+            ),
+            'opts': self.model._meta,
+            'month': month,
+            'action_label': 'Lock salary month',
+        })
+
+    def approve_amendment_view(self, request, object_id):
+        month = self._month_for_request(request, object_id, change=False)
+        if not authorize_salary_admin(request, month):
+            raise PermissionDenied('Only an Admin may approve this amendment.')
+        form = AmendmentApprovalForm(request.POST or None)
+        if request.method == 'POST' and form.is_valid():
+            try:
+                approve_locked_month_amendment(
+                    month,
+                    request.user,
+                    form.cleaned_data['reason'],
+                )
+            except ValidationError as exc:
+                form.add_error(None, '; '.join(exc.messages))
+            else:
+                self.message_user(
+                    request,
+                    'Amendment approved. The month is open for correction and must be processed and locked again.',
+                    messages.SUCCESS,
+                )
+                return HttpResponseRedirect(
+                    reverse('admin:salary_salarymonth_change', args=(month.pk,))
+                )
+        return render(request, 'admin/salary/salarymonth/approve_amendment.html', {
+            **self.admin_site.each_context(request),
+            'title': f'Approve changes to {month}',
+            'opts': self.model._meta,
+            'month': month,
+            'form': form,
+        })
+
+    def _report_view(self, request, object_id, report):
+        month = self._month_for_request(request, object_id, change=False)
+        try:
+            return report(month)
+        except ValidationError as exc:
+            self.message_user(request, '; '.join(exc.messages), messages.ERROR)
+            return HttpResponseRedirect(
+                reverse('admin:salary_salarymonth_change', args=(month.pk,))
+            )
+
+    def payslips_view(self, request, object_id):
+        return self._report_view(request, object_id, payslips_pdf)
+
+    def pay_bill_excel_view(self, request, object_id):
+        return self._report_view(request, object_id, pay_bill_excel)
+
+    def pay_bill_pdf_view(self, request, object_id):
+        return self._report_view(request, object_id, pay_bill_pdf)
+
+    def bank_transfer_view(self, request, object_id):
+        return self._report_view(request, object_id, bank_transfer_excel)
+
+
+@admin.register(SalaryEmployeeInput)
+class SalaryEmployeeInputAdmin(SalaryAdmin):
+    list_display = ('salary_month', 'employee', 'loss_of_pay_days')
+    list_filter = ('salary_month',)
+    search_fields = ('employee__employee_code', 'employee__name')
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related(
+            'salary_month',
+            'employee',
+        )
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == 'salary_month':
+            kwargs['queryset'] = SalaryMonth.objects.exclude(
+                status=SalaryMonth.Status.LOCKED
+            )
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def save_model(self, request, obj, form, change):
+        if obj.salary_month.status == SalaryMonth.Status.LOCKED:
+            raise PermissionDenied('Locked month inputs require Admin approval.')
+        prior_status = obj.salary_month.status
+        input_changed = not change or bool(form.changed_data)
+        super().save_model(request, obj, form, change)
+        if prior_status == SalaryMonth.Status.PROCESSED and input_changed:
+            SalaryMonth.objects.filter(pk=obj.salary_month_id).update(
+                status=SalaryMonth.Status.DRAFT,
+                processed_by=None,
+                processed_at=None,
+                processed_employee_ids=[],
+                processing_issues=[],
+                updated_at=timezone.now(),
+            )
+            AuditLog.objects.create(
+                actor=request.user,
+                action='salary.month.reopened_for_reprocessing',
+                app_label='salary',
+                object_id=str(obj.salary_month_id),
+                details={
+                    'reason': 'Loss-of-pay input changed',
+                    'employee_id': obj.employee_id,
+                },
+            )
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(SalaryLine)
+class SalaryLineAdmin(SalaryAdmin):
+    list_display = (
+        'salary_month',
+        'employee',
+        'side',
+        'head_name',
+        'amount',
+        'is_manual',
+    )
+    list_filter = ('salary_month', 'side', 'is_manual')
+    search_fields = ('employee__employee_code', 'employee__name', 'head_name')
+    fields = (
+        'salary_month',
+        'employee',
+        'side',
+        'head_name',
+        'amount',
+        'reason',
+    )
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related(
+            'salary_month',
+            'employee',
+        )
+
+    def get_readonly_fields(self, request, obj=None):
+        if obj and (not obj.is_manual or obj.salary_month.status == SalaryMonth.Status.LOCKED):
+            return tuple(self.fields)
+        return ()
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == 'salary_month':
+            kwargs['queryset'] = SalaryMonth.objects.exclude(
+                status=SalaryMonth.Status.LOCKED
+            )
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def save_model(self, request, obj, form, change):
+        if obj.salary_month.status == SalaryMonth.Status.LOCKED:
+            raise PermissionDenied('Locked salary lines require Admin approval.')
+        if change and not obj.is_manual:
+            raise PermissionDenied('System-generated salary lines cannot be edited.')
+        if not change:
+            obj.is_manual = True
+        obj.full_clean()
+        super().save_model(request, obj, form, change)
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(SalaryConfiguration)
+class SalaryConfigurationAdmin(SalaryAdmin):
+    list_display = ('institution_name', 'da_rounding_rule')
+
+    def has_add_permission(self, request):
+        return not SalaryConfiguration.objects.filter(pk=1).exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(SalaryMonthApproval)
+class SalaryMonthApprovalAdmin(SalaryAdmin):
+    list_display = ('salary_month', 'approved_by', 'created_at', 'reason')
+    readonly_fields = ('salary_month', 'approved_by', 'reason', 'created_at')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

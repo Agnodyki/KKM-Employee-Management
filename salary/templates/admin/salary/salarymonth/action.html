@@ -1,0 +1,11 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+  <p>{{ message }}</p>
+  <form method="post">
+    {% csrf_token %}
+    <button type="submit" class="default">{{ action_label }}</button>
+    <a href="{% url 'admin:salary_salarymonth_change' month.pk %}">Cancel</a>
+  </form>
+{% endblock %}
