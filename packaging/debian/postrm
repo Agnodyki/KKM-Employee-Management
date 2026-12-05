@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+
+case "${1:-}" in
+    purge)
+        rm -rf -- /var/lib/kkm-salary /etc/kkm-salary
+        if getent passwd kkm-salary >/dev/null 2>&1; then
+            deluser --system kkm-salary
+        fi
+        if getent group kkm-salary >/dev/null 2>&1; then
+            delgroup --system kkm-salary
+        fi
+        if command -v deb-systemd-helper >/dev/null 2>&1; then
+            deb-systemd-helper purge kkm-salary.service
+        fi
+        ;;
+esac
+
+if command -v deb-systemd-invoke >/dev/null 2>&1; then
+    deb-systemd-invoke daemon-reload
+fi
+
+exit 0

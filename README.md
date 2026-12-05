@@ -97,3 +97,39 @@ When both Leave and Salary are enabled, sanctioned no-pay and half-pay leave
 feeds the salary month's loss-of-pay and half-pay calculations. Half-pay basis
 must be configured on each applicable leave rule. Leave register, employee
 balance, and month-wise summary reports are available as Excel downloads.
+
+## Increment and CAS module
+
+The Increment app is separate and switchable. It depends on Core, Employee,
+and Pay Scale; Leave is optional. It starts disabled. The two increment schemes
+are listed as unconfirmed placeholders, with no dates, service periods,
+probation periods, or order references filled in. Enter values only after the
+college confirms the governing orders.
+
+The app calculates a future increment date from the confirmed rule, joining
+date, probation completion, any recorded increment, and (when Leave is on)
+sanctioned leave marked as not counting toward qualifying service. It looks up
+the next cell in the same pay level and reports clearly when that cell is
+missing. The employee and pay-assignment admin screens show the date; an
+increment-month calendar lists employees for a chosen month.
+
+Salary processing warns about increments in the month. An officer must select
+each increment to apply; unchecked increments are left unapplied and recorded
+as warnings. A confirmed increment creates a dated pay assignment and a
+history record. If a configured increment falls after the first day of a
+salary month, the salary run blocks locking because mid-month pay proration is
+not yet implemented.
+
+Advance increments are disabled by default and need a dated, referenced rule.
+CAS requirements are editable but not prefilled. The tracker shows earliest
+eligibility and whether the date has been reached; recording a promotion
+creates a new pay assignment and keeps the previous assignment and CAS record.
+Increment and CAS rules can be imported from validated `.xlsx` workbooks; each
+import is previewed before saving. The `Increment Rules` sheet uses these
+headings: `Scheme`, `Increment Dates`, `Minimum Qualifying Service Months`,
+`Probation Months`, `First Increment On Probation Completion`, `Effective From`,
+`Effective To`, `Order Reference`, and `Status`. Dates use comma-separated
+`MM-DD` values. The `CAS Rules` sheet uses `From Level`, `To Level`,
+`Qualification Category`, `Minimum Service Years`, `Effective From`,
+`Effective To`, `Order Reference`, and `Status`; select the applicable pay
+scale version on the import form.

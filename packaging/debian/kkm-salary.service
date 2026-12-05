@@ -1,0 +1,22 @@
+[Unit]
+Description=KKM Employee and Salary Management
+After=network.target
+
+[Service]
+Type=simple
+User=kkm-salary
+Group=kkm-salary
+EnvironmentFile=/etc/kkm-salary/settings.env
+WorkingDirectory=/var/lib/kkm-salary
+ExecStart=/opt/kkm-salary/kkm-salary server
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/kkm-salary
+
+[Install]
+WantedBy=multi-user.target

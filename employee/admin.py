@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.db.models import Q
 
-from core.models import AuditLog
+from core.models import AuditLog, Module
 
 from .models import (
     Department,
@@ -39,10 +39,17 @@ class EmployeeAdmin(AuditedEmployeeAdmin):
         'department',
         'status',
         'retirement_date',
+        'next_increment',
     )
     list_filter = ('category', 'status', 'department')
     search_fields = ('employee_code', 'pen', 'name')
-    readonly_fields = ('retirement_date', 'is_phd_holder', 'created_at', 'updated_at')
+    readonly_fields = (
+        'retirement_date',
+        'is_phd_holder',
+        'next_increment',
+        'created_at',
+        'updated_at',
+    )
     fieldsets = (
         ('Identity', {
             'fields': (
@@ -60,6 +67,7 @@ class EmployeeAdmin(AuditedEmployeeAdmin):
             'fields': (
                 'date_of_joining', 'date_of_confirmation', 'retirement_date',
                 'category', 'designation', 'department', 'status',
+                'next_increment',
             ),
         }),
         ('Record timestamps', {
@@ -76,6 +84,21 @@ class EmployeeAdmin(AuditedEmployeeAdmin):
             'department',
             'status',
         )
+
+    @admin.display(description='Next increment')
+    def next_increment(self, employee):
+        if employee is None or employee.pk is None:
+            return 'Save the employee and enter a pay assignment first'
+        if not Module.objects.filter(app_label='increment', enabled=True).exists():
+            return 'Increment module is off'
+        from increment.services import get_employee_next_increment
+
+        result = get_employee_next_increment(employee)
+        if result.next_increment_date is None:
+            return result.message
+        if result.new_basic_pay is None:
+            return f'{result.next_increment_date}: {result.message}'
+        return f'{result.next_increment_date} (basic {result.new_basic_pay})'
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         option_kinds = {

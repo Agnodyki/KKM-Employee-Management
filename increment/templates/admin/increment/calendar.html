@@ -1,0 +1,29 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+  <form method="get">
+    {{ form.as_p }}
+    <button type="submit" class="default">Show employees</button>
+  </form>
+
+  {% if form.is_valid %}
+    <table>
+      <thead>
+        <tr><th>Employee</th><th>Next increment date</th><th>New basic pay</th><th>Note</th></tr>
+      </thead>
+      <tbody>
+        {% for employee, result in rows %}
+          <tr>
+            <td>{{ employee.employee_code }} - {{ employee.name }}</td>
+            <td>{{ result.next_increment_date|default:"-" }}</td>
+            <td>{{ result.new_basic_pay|default:"-" }}</td>
+            <td>{{ result.message }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4">No increments were found for this month.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+{% endblock %}

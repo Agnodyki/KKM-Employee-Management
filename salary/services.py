@@ -1,5 +1,5 @@
 import calendar
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from decimal import InvalidOperation
 from decimal import ROUND_HALF_EVEN
@@ -107,7 +107,11 @@ def _active_assignment(employee_id, month_start):
 
 
 @transaction.atomic
-def process_salary_month(salary_month, actor):
+def process_salary_month(
+    salary_month,
+    actor,
+    confirmed_increment_employee_ids=(),
+):
     month = SalaryMonth.objects.select_for_update().get(pk=salary_month.pk)
     if month.status == SalaryMonth.Status.LOCKED:
         raise ValidationError(
@@ -146,13 +150,85 @@ def process_salary_month(salary_month, actor):
         .select_related('status', 'category', 'salutation')
         .order_by('employee_code')
     )
+    increment_warnings = []
+    issues = []
+    increment_enabled = Module.objects.filter(
+        app_label='increment',
+        enabled=True,
+    ).exists()
+    confirmed_ids = set()
+    for employee_id in confirmed_increment_employee_ids:
+        try:
+            confirmed_ids.add(int(employee_id))
+        except (TypeError, ValueError) as exc:
+            raise ValidationError('Invalid employee selected for increment confirmation.') from exc
+    if increment_enabled:
+        from increment.services import employees_with_increment_in_month
+
+        due_increments = employees_with_increment_in_month(month_start)
+        unexpected_ids = confirmed_ids - {
+            employee.pk for employee, _result in due_increments
+        }
+        if unexpected_ids:
+            raise ValidationError(
+                'An employee selected for increment confirmation is not due this month.'
+            )
+        from increment.services import apply_increment
+
+        for employee, result in due_increments:
+            warning = {
+                'employee_code': employee.employee_code,
+                'employee_name': employee.name,
+                'date': result.next_increment_date.isoformat(),
+                'new_basic_pay': result.new_basic_pay,
+                'applied': False,
+                'message': result.message,
+            }
+            if employee.pk in confirmed_ids:
+                if result.new_basic_pay is None:
+                    warning['message'] = (
+                        f'Not applied: {result.message}'
+                    )
+                    issues.append(_issue(employee, warning['message']))
+                else:
+                    try:
+                        apply_increment(
+                            employee,
+                            result.next_increment_date,
+                            actor,
+                            calculation_as_of=month_start - timedelta(days=1),
+                        )
+                    except ValidationError as exc:
+                        warning['message'] = f'Not applied: {"; ".join(exc.messages)}'
+                        issues.append(_issue(employee, warning['message']))
+                    else:
+                        warning['applied'] = True
+                        warning['message'] = 'Applied after officer confirmation.'
+                        if result.next_increment_date != month_start:
+                            issues_note = (
+                                'The increment is effective after the first day of this '
+                                'month; salary processing uses the pay assignment valid '
+                                'on the first and does not prorate mid-month changes.'
+                            )
+                            warning['message'] = issues_note
+                            issues.append(_issue(employee, issues_note))
+            else:
+                warning['message'] = (
+                    'Not applied; officer confirmation was not given.'
+                )
+                if result.new_basic_pay is None:
+                    warning['message'] += f' {result.message}'
+            increment_warnings.append(warning)
+    elif confirmed_ids:
+        raise ValidationError(
+            'The Increment module is off; salary cannot confirm increments.'
+        )
     employee_inputs = {
         item.employee_id: item.loss_of_pay_days
         for item in SalaryEmployeeInput.objects.filter(salary_month=month)
     }
 
     new_lines = []
-    issues = []
     included_employee_ids = []
     loan_recovery_data = []
     for employee in active_employees:
@@ -389,12 +465,14 @@ def process_salary_month(salary_month, actor):
     month.processed_at = timezone.now()
     month.processed_employee_ids = included_employee_ids
     month.processing_issues = issues
+    month.increment_warnings = increment_warnings
     month.save(update_fields=(
         'status',
         'processed_by',
         'processed_at',
         'processed_employee_ids',
         'processing_issues',
+        'increment_warnings',
         'updated_at',
     ))
     AuditLog.objects.create(
@@ -407,6 +485,7 @@ def process_salary_month(salary_month, actor):
             'processed_employee_count': len(included_employee_ids),
             'skipped_employee_count': len(issues),
             'processing_issues': issues,
+            'increment_warnings': increment_warnings,
         },
     )
     return {
@@ -414,6 +493,7 @@ def process_salary_month(salary_month, actor):
         'processed_employee_count': len(included_employee_ids),
         'skipped_employee_count': len(issues),
         'issues': issues,
+        'increment_warnings': increment_warnings,
     }
 
 

@@ -1,0 +1,9 @@
+Package: kkm-salary
+Version: @VERSION@
+Section: web
+Priority: optional
+Architecture: amd64
+Depends: adduser, init-system-helpers, util-linux, libc6 (>= 2.39), libstdc++6, libgcc-s1, zlib1g, libexpat1, liblzma5, libreadline8t64 | libreadline8, libsqlite3-0, libuuid1, xdg-utils
+Maintainer: KKM Employee Management
+Description: KKM Employee and Salary Management
+ A standalone Django employee and salary management application.

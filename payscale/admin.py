@@ -203,6 +203,7 @@ class EmployeePayAssignmentAdmin(AuditedAdmin):
         'pay_matrix',
         'effective_from',
         'effective_to',
+        'next_increment',
     )
     list_filter = (
         'designation__category',
@@ -219,15 +220,33 @@ class EmployeePayAssignmentAdmin(AuditedAdmin):
             'pay_matrix__level__scale_version',
         )
 
+    @admin.display(description='Next increment')
+    def next_increment(self, assignment):
+        if assignment is None or assignment.pk is None:
+            return 'Save the pay assignment first'
+        if not Module.objects.filter(app_label='increment', enabled=True).exists():
+            return 'Increment module is off'
+        from increment.services import get_employee_next_increment
+
+        result = get_employee_next_increment(assignment.employee)
+        if result.next_increment_date is None:
+            return result.message
+        if result.new_basic_pay is None:
+            return f'{result.next_increment_date}: {result.message}'
+        return f'{result.next_increment_date} (basic {result.new_basic_pay})'
+
     def has_delete_permission(self, request, obj=None):
         return False
 
     def get_readonly_fields(self, request, obj=None):
         if obj:
-            return tuple(
-                field.name
-                for field in self.model._meta.fields
-                if field.name != 'effective_to'
+            return (
+                *tuple(
+                    field.name
+                    for field in self.model._meta.fields
+                    if field.name != 'effective_to'
+                ),
+                'next_increment',
             )
         return ()
 

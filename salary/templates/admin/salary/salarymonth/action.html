@@ -5,6 +5,29 @@
   <p>{{ message }}</p>
   <form method="post">
     {% csrf_token %}
+    {% if due_increments %}
+      <h2>Increment confirmations</h2>
+      <p>Tick only employees whose increment you approve for this salary run.</p>
+      <ul>
+        {% for employee, result in due_increments %}
+          <li>
+            <label>
+              <input
+                type="checkbox"
+                name="confirmed_increment_employee_ids"
+                value="{{ employee.pk }}"
+                {% if not result.new_basic_pay %}disabled{% endif %}
+              >
+              {{ employee.employee_code }} - {{ employee.name }}:
+              {{ result.next_increment_date }}, new basic
+              {{ result.new_basic_pay|default:"unavailable" }}.
+              {{ result.message }}
+            </label>
+          </li>
+        {% endfor %}
+      </ul>
+      <p>Unchecked increments are not applied. The salary run records a warning.</p>
+    {% endif %}
     <button type="submit" class="default">{{ action_label }}</button>
     <a href="{% url 'admin:salary_salarymonth_change' month.pk %}">Cancel</a>
   </form>

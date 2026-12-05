@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+
+if [ "${1:-}" = upgrade ] && [ -f /var/lib/kkm-salary/db.sqlite3 ]; then
+    if [ -x /usr/bin/kkm-salary ]; then
+        /usr/bin/kkm-salary backup
+    else
+        install -d -m 0750 /var/lib/kkm-salary/backups
+        timestamp=$(date -u +%Y%m%dT%H%M%SZ)
+        cp -a /var/lib/kkm-salary/db.sqlite3 \
+            "/var/lib/kkm-salary/backups/kkm-salary-${timestamp}-pre-upgrade.sqlite3"
+    fi
+fi
+
+exit 0

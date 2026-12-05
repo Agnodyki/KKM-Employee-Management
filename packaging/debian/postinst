@@ -1,0 +1,52 @@
+#!/bin/sh
+set -eu
+
+case "${1:-configure}" in
+    configure)
+        if ! getent passwd kkm-salary >/dev/null 2>&1; then
+            adduser --system --group --home /var/lib/kkm-salary \
+                --no-create-home --shell /usr/sbin/nologin kkm-salary
+        fi
+
+        install -d -o kkm-salary -g kkm-salary -m 0750 \
+            /var/lib/kkm-salary \
+            /var/lib/kkm-salary/backups \
+            /var/lib/kkm-salary/uploads
+        install -d -o root -g kkm-salary -m 0750 /etc/kkm-salary
+
+        if [ ! -e /etc/kkm-salary/settings.env ]; then
+            secret_key=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
+            temporary_settings=$(mktemp /etc/kkm-salary/settings.env.XXXXXX)
+            cat > "$temporary_settings" <<EOF
+DJANGO_SECRET_KEY=$secret_key
+DJANGO_DEBUG=False
+DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
+KKM_BIND_ADDRESS=0.0.0.0
+KKM_PORT=8000
+KKM_DATA_DIR=/var/lib/kkm-salary
+KKM_STATIC_ROOT=/opt/kkm-salary/staticfiles
+EOF
+            chown root:kkm-salary "$temporary_settings"
+            chmod 0640 "$temporary_settings"
+            mv "$temporary_settings" /etc/kkm-salary/settings.env
+        fi
+        chown root:kkm-salary /etc/kkm-salary/settings.env
+        chmod 0640 /etc/kkm-salary/settings.env
+
+        /usr/bin/kkm-salary migrate --noinput
+
+        if command -v deb-systemd-helper >/dev/null 2>&1; then
+            deb-systemd-helper enable kkm-salary.service
+        fi
+        if command -v deb-systemd-invoke >/dev/null 2>&1; then
+            deb-systemd-invoke daemon-reload
+            deb-systemd-invoke start kkm-salary.service
+        fi
+        echo
+        echo "KKM Salary is installed. Create the first officer account with:"
+        echo "  sudo kkm-salary createsuperuser"
+        echo "Open http://localhost:8000 after the service starts."
+        ;;
+esac
+
+exit 0

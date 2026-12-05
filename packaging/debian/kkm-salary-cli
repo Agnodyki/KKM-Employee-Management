@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+
+CONFIG_FILE=/etc/kkm-salary/settings.env
+if [ -r "$CONFIG_FILE" ]; then
+    set -a
+    . "$CONFIG_FILE"
+    set +a
+fi
+
+umask 077
+export PYTHONUNBUFFERED=1
+if [ "$(id -u)" -eq 0 ]; then
+    export HOME=/var/lib/kkm-salary
+    exec /usr/sbin/runuser --preserve-environment --user=kkm-salary -- \
+        /opt/kkm-salary/kkm-salary "$@"
+fi
+exec /opt/kkm-salary/kkm-salary "$@"

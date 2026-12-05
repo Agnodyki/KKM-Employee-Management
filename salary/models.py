@@ -60,6 +60,7 @@ class SalaryMonth(models.Model):
     processed_at = models.DateTimeField(null=True, blank=True)
     processed_employee_ids = models.JSONField(default=list, blank=True)
     processing_issues = models.JSONField(default=list, blank=True)
+    increment_warnings = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

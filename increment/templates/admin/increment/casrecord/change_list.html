@@ -1,0 +1,8 @@
+{% extends "admin/change_list.html" %}
+
+{% block object-tools-items %}
+  {% if has_add_permission or has_change_permission %}
+    <li><a href="{% url 'admin:increment_cas_record_promotion' %}">Record CAS promotion</a></li>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

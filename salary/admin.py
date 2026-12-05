@@ -71,6 +71,7 @@ class SalaryMonthAdmin(SalaryAdmin):
         'processed_at',
         'processed_employee_ids',
         'processing_issues',
+        'increment_warnings',
         'created_at',
         'updated_at',
     )
@@ -82,6 +83,7 @@ class SalaryMonthAdmin(SalaryAdmin):
                 'processed_at',
                 'processed_employee_ids',
                 'processing_issues',
+                'increment_warnings',
             ),
         }),
         ('Lock details', {'fields': ('locked_by', 'locked_at')}),
@@ -162,7 +164,11 @@ class SalaryMonthAdmin(SalaryAdmin):
         month = self._month_for_request(request, object_id)
         if request.method == 'POST':
             try:
-                result = process_salary_month(month, request.user)
+                result = process_salary_month(
+                    month,
+                    request.user,
+                    request.POST.getlist('confirmed_increment_employee_ids'),
+                )
             except ValidationError as exc:
                 self.message_user(request, '; '.join(exc.messages), messages.ERROR)
             else:
@@ -183,9 +189,23 @@ class SalaryMonthAdmin(SalaryAdmin):
                         ),
                         messages.WARNING,
                     )
+                for warning in result['increment_warnings']:
+                    self.message_user(
+                        request,
+                        (
+                            f'{warning["employee_code"]} '
+                            f'({warning["employee_name"]}): {warning["message"]}'
+                        ),
+                        messages.WARNING,
+                    )
             return HttpResponseRedirect(
                 reverse('admin:salary_salarymonth_change', args=(month.pk,))
             )
+        due_increments = []
+        if Module.objects.filter(app_label='increment', enabled=True).exists():
+            from increment.services import employees_with_increment_in_month
+
+            due_increments = employees_with_increment_in_month(month.month)
         return render(request, 'admin/salary/salarymonth/action.html', {
             **self.admin_site.each_context(request),
             'title': f'Process salary for {month}',
@@ -195,6 +215,7 @@ class SalaryMonthAdmin(SalaryAdmin):
             ),
             'opts': self.model._meta,
             'month': month,
+            'due_increments': due_increments,
             'action_label': 'Process salary month',
         })
 
@@ -307,6 +328,7 @@ class SalaryEmployeeInputAdmin(SalaryAdmin):
                 processed_at=None,
                 processed_employee_ids=[],
                 processing_issues=[],
+                increment_warnings=[],
                 updated_at=timezone.now(),
             )
             AuditLog.objects.create(
