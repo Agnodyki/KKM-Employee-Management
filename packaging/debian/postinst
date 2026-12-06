@@ -52,9 +52,7 @@ EOF
             deb-systemd-invoke start kkm-salary-backup.timer
         fi
         echo
-        echo "KKM Salary is installed. Create the first officer account with:"
-        echo "  sudo kkm-salary createsuperuser"
-        echo "Open http://localhost:8000 after the service starts."
+        echo "KKM Salary is installed. Open http://localhost:8000 after the service starts to create the first officer account."
         ;;
 esac
 

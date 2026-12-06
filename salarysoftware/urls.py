@@ -16,16 +16,25 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import include, path
-from django.views.generic import RedirectView
+from django.contrib.auth import get_user_model
+from django.shortcuts import redirect
 
-from core.views import FirstLoginPasswordChangeView
+from core.views import FirstLoginPasswordChangeView, InitialOfficerSetupView
 
 admin.site.site_header = 'Kerala Kalamandalam'
 admin.site.site_title = 'Kerala Kalamandalam'
 admin.site.index_title = 'Employee and payroll administration'
 
+
+def entrypoint(request):
+    if not get_user_model().objects.filter(is_staff=True).exists():
+        return redirect('initial_officer_setup')
+    return redirect('admin:index')
+
+
 urlpatterns = [
-    path('', RedirectView.as_view(pattern_name='admin:index', permanent=False)),
+    path('', entrypoint, name='entrypoint'),
+    path('setup/', InitialOfficerSetupView.as_view(), name='initial_officer_setup'),
     path('admin/', admin.site.urls),
     path(
         'accounts/password_change/',
