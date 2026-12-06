@@ -19,6 +19,12 @@ class SalaryConfiguration(models.Model):
     institution_name = models.CharField(max_length=180)
     institution_address = models.TextField(blank=True)
     logo = models.ImageField(upload_to='salary/logos/', blank=True, null=True)
+    salary_slip_title = models.CharField(max_length=120, default='SALARY SLIP')
+    annual_report_title = models.CharField(
+        max_length=180,
+        default='Consolidated annual salary',
+    )
+    report_footer = models.CharField(max_length=255, blank=True)
     payslip_layout = models.CharField(
         max_length=20,
         choices=PayslipLayout.choices,

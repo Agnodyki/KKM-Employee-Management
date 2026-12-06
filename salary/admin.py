@@ -1,14 +1,14 @@
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import HttpResponseRedirect
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import path, reverse
 from django.utils import timezone
 
 from core.models import AuditLog, Module
 from core.permissions import can_view_tax_data
 
-from .forms import AmendmentApprovalForm
+from .forms import AmendmentApprovalForm, SalaryTemplateConfigurationForm
 from .models import (
     SalaryConfiguration,
     SalaryEmployeeInput,
@@ -509,7 +509,39 @@ class SalaryLineAdmin(SalaryAdmin):
 
 @admin.register(SalaryConfiguration)
 class SalaryConfigurationAdmin(SalaryAdmin):
-    list_display = ('institution_name', 'da_rounding_rule')
+    list_display = ('institution_name', 'payslip_layout', 'da_rounding_rule')
+
+    def get_urls(self):
+        custom = [
+            path(
+                'templates/',
+                self.admin_site.admin_view(self.templates_view),
+                name='salary_salaryconfiguration_templates',
+            ),
+        ]
+        return custom + super().get_urls()
+
+    def templates_view(self, request):
+        configuration = SalaryConfiguration.objects.filter(pk=1).first()
+        if configuration is None:
+            configuration = SalaryConfiguration(pk=1)
+        if not self.has_change_permission(request, configuration):
+            raise PermissionDenied
+        form = SalaryTemplateConfigurationForm(
+            request.POST or None,
+            request.FILES or None,
+            instance=configuration,
+        )
+        if request.method == 'POST' and form.is_valid():
+            form.save()
+            self.message_user(request, 'Report template settings saved.', messages.SUCCESS)
+            return redirect('admin:salary_salaryconfiguration_templates')
+        return render(request, 'admin/salary/templates.html', {
+            **self.admin_site.each_context(request),
+            'title': 'Report templates',
+            'opts': self.model._meta,
+            'form': form,
+        })
 
     def has_add_permission(self, request):
         return not SalaryConfiguration.objects.filter(pk=1).exists()

@@ -1,0 +1,26 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <h1>Report templates</h1>
+  <p>Configure the shared branding and layout used by salary reports. These settings apply to monthly salary slips, annual salary details, and consolidated annual salary reports.</p>
+
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <div class="submit-row">
+      <input type="submit" value="Save template settings" class="default">
+      <a href="{% url 'admin:salary_salaryconfiguration_changelist' %}" class="button cancel-link">Open salary configuration</a>
+    </div>
+  </form>
+
+  <div class="module">
+    <h2>Available report templates</h2>
+    <ul>
+      <li><strong>Monthly salary slip</strong> - employee-wise payslips using the selected A5 two-up or A4 one-up layout.</li>
+      <li><strong>Monthwise salary details</strong> - annual employee salary grid with monthly actual/estimate details and Excel export.</li>
+      <li><strong>Consolidated annual salary</strong> - grouped yearly salary summary for all employees with PDF export.</li>
+      <li><strong>Pay bill and bank transfer reports</strong> - monthly payroll summaries and bank-transfer export.</li>
+    </ul>
+    <p>Use the <strong>Annual salary reports</strong> menu for monthwise and consolidated annual reports. Use a processed salary month for monthly salary-slip and pay-bill downloads.</p>
+  </div>
+{% endblock %}

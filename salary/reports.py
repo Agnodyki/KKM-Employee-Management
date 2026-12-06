@@ -148,7 +148,7 @@ def payslips_pdf(month):
                 y -= 9
         y -= 2
         pdf.setFont('Helvetica-Bold', 11)
-        pdf.drawCentredString(offset_x + width / 2, y, 'SALARY SLIP')
+        pdf.drawCentredString(offset_x + width / 2, y, configuration.salary_slip_title)
         y -= 16
         pdf.setFont('Helvetica', 9)
         pdf.drawCentredString(offset_x + width / 2, y, month.month.strftime('%B %Y'))
@@ -257,6 +257,9 @@ def payslips_pdf(month):
         )
         for line_number, word_line in enumerate(word_lines[:2]):
             pdf.drawString(left_x, y - 14 - (line_number * 10), word_line)
+        if configuration.report_footer:
+            pdf.setFont('Helvetica', 6)
+            pdf.drawCentredString(offset_x + width / 2, 10, configuration.report_footer)
 
     for index, item in enumerate(data):
         if one_up:
