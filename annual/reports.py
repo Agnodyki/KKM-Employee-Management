@@ -102,7 +102,7 @@ def annual_consolidated_pdf(tax_year_start):
     content = [
         Paragraph(institution, styles['Title']),
         Paragraph(
-            f'Consolidated annual salary: {tax_year_start:%d/%m/%Y} - '
+            f'{configuration.annual_report_title if configuration else "Consolidated annual salary"}: {tax_year_start:%d/%m/%Y} - '
             f'{tax_year_start.year + 1:04d}/03/31',
             styles['Heading2'],
         ),
