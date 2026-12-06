@@ -33,6 +33,15 @@ PACKAGES = (
 datas = collect_data_files('django')
 for package in PACKAGES:
     datas.extend(collect_data_files(package))
+
+# Package data discovery can include development-only settings files such as
+# salarysoftware/test.settings.env. Never ship environment files or databases
+# inside the application bundle; runtime settings are created by postinst.
+datas = [
+    data
+    for data in datas
+    if Path(data[0]).suffix not in {'.env', '.sqlite3', '.db'}
+]
 datas.append((str(PROJECT_ROOT / 'build' / 'staticfiles'), 'staticfiles'))
 
 hiddenimports = []
