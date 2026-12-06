@@ -75,14 +75,13 @@ def test_demo_payroll_three_months_matches_hand_calculation():
     may_totals = get_month_totals(months[1], loan_employee.pk)
     june_totals = get_month_totals(months[2], loan_employee.pk)
 
-    # Hand check: basic 12,000 + 10% synthetic DA (1,200) = 13,200 gross.
-    # Annual projected income is 13,200 x 12 = 158,400. The invented test
-    # slabs give 50,000 x 10% + 108,400 x 20% = 26,680 annual tax.
-    # May TDS is 26,680 / 11 = 2,425.45 -> 2,425; June is
-    # (26,680 - 2,425) / 10 = 2,425.50 -> 2,426 (half-up).
-    assert april_totals == {'gross': 13_200, 'total_deductions': 600, 'net': 12_600}
-    assert may_totals == {'gross': 13_200, 'total_deductions': 3_025, 'net': 10_175}
-    assert june_totals == {'gross': 13_200, 'total_deductions': 3_026, 'net': 10_174}
+    # Hand check: basic 12,000 + 10% synthetic DA (1,200) + Class-D HRA
+    # (1,200 minimum) = 14,400 gross. Annual projected income is 172,800;
+    # the invented test slabs give 50,000 x 10% + 122,800 x 20% = 29,560
+    # annual tax. May TDS is 29,560 / 11 = 2,687.27 -> 2,687.
+    assert april_totals == {'gross': 14_400, 'total_deductions': 600, 'net': 13_800}
+    assert may_totals == {'gross': 14_400, 'total_deductions': 3_287, 'net': 11_113}
+    assert june_totals == {'gross': 14_400, 'total_deductions': 3_287, 'net': 11_113}
     assert [
         SalaryLine.objects.get(
             employee=loan_employee,
@@ -90,7 +89,7 @@ def test_demo_payroll_three_months_matches_hand_calculation():
             head_name='Income Tax TDS',
         ).amount
         for month in months[1:]
-    ] == [2_425, 2_426]
+    ] == [2_687, 2_687]
 
     loan = LoanAccount.objects.get(employee=loan_employee)
     assert loan.balance == 0
@@ -115,9 +114,9 @@ def test_demo_payroll_three_months_matches_hand_calculation():
         tax_year=tax_year,
     )
     computation = employee_tax_computation(rule_set, declaration, summary)
-    assert summary['actual_tax_deducted'] == 4_851
-    assert computation[TaxRegime.NEW]['gross_salary'] == Decimal('158400')
-    assert computation[TaxRegime.NEW]['total_tax'] == Decimal('26680')
+    assert summary['actual_tax_deducted'] == 5_374
+    assert computation[TaxRegime.NEW]['gross_salary'] == Decimal('172800')
+    assert computation[TaxRegime.NEW]['total_tax'] == Decimal('29560')
 
 
 def _create_synthetic_tax_rules(actor):

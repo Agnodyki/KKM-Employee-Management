@@ -902,7 +902,7 @@ def test_salary_receives_sanctioned_no_pay_and_half_pay_leave(leave_context):
     assert half_pay_line.amount == 161
     assert half_pay_line.calculation_snapshot['pay_reduction_factor'] == '0.5'
     assert get_month_totals(result['salary_month'], employee.pk) == {
-        'gross': 11000,
+        'gross': 12200,
         'total_deductions': 516,
-        'net': 10484,
+        'net': 11684,
     }

@@ -73,7 +73,7 @@ def test_only_requested_ugc_entry_cells_are_seeded():
         for cell in cells
     )
     assert DARate.objects.count() == 0
-    assert AllowanceType.objects.count() == 0
+    assert AllowanceType.objects.filter(name='House Rent Allowance').count() == 8
 
 
 @pytest.mark.django_db

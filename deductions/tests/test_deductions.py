@@ -212,7 +212,7 @@ def test_fixed_and_percentage_deductions_are_added_to_debit_lines(deduction_cont
     assert fixed_line.rate_or_percentage == Decimal('150.0000')
     assert percentage_line.amount == 500
     assert percentage_line.rate_or_percentage == Decimal('5.0000')
-    assert totals == {'gross': 11000, 'total_deductions': 650, 'net': 10350}
+    assert totals == {'gross': 12200, 'total_deductions': 650, 'net': 11550}
     assert percentage_line.calculation_snapshot['calculation_base'] == 10000
 
 
@@ -335,7 +335,7 @@ def test_nps_employer_contribution_is_recorded_separately(deduction_context):
     assert employee_line.amount == 550
     assert employer_line.amount == 1100
     assert employer_line.calculation_snapshot['contribution'] == 'employer'
-    assert totals == {'gross': 11000, 'total_deductions': 550, 'net': 10450}
+    assert totals == {'gross': 12200, 'total_deductions': 550, 'net': 11650}
     payslip = payslips_pdf(result['salary_month'])
     assert payslip.content.startswith(b'%PDF')
     assert b'/Type /Page' in payslip.content

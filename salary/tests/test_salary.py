@@ -191,7 +191,7 @@ def test_processing_calculates_gross_net_and_preserves_manual_lines(salary_conte
 
     assert result['processed_employee_count'] == 1
     assert result['issues'] == []
-    assert totals == {'gross': 11200, 'total_deductions': 300, 'net': 10900}
+    assert totals == {'gross': 12400, 'total_deductions': 300, 'net': 12100}
     da_line = SalaryLine.objects.get(
         salary_month=month,
         employee=employee,
@@ -280,7 +280,7 @@ def test_loss_of_pay_is_prorated_over_calendar_days(salary_context):
         'calendar_days': 31,
         'rounding_rule': SalaryConfiguration.RoundingRule.HALF_UP,
     }
-    assert get_month_totals(result['salary_month'], employee.pk)['net'] == 9935
+    assert get_month_totals(result['salary_month'], employee.pk)['net'] == 11135
     assert calculate_loss_of_pay_amount(
         11000,
         3,
