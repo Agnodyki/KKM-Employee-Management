@@ -1,0 +1,27 @@
+{% extends "admin/base.html" %}
+{% load static %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | Kerala Kalamandalam{% endblock %}
+
+{% block extrahead %}
+  {{ block.super }}
+  <link rel="icon" type="image/png" href="{% static 'admin/images/kalamandalam-logo.png' %}">
+{% endblock %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'admin/kkm.css' %}">
+{% endblock %}
+
+{% block branding %}
+  <h1 id="site-name">
+    <a href="{% url 'admin:index' %}">
+      <img src="{% static 'admin/images/kalamandalam-logo.png' %}" alt="">
+      <span>Kerala Kalamandalam</span>
+    </a>
+  </h1>
+{% endblock %}
+
+{% block nav-global %}
+  <div id="kkm-context">Employee and payroll administration</div>
+{% endblock %}

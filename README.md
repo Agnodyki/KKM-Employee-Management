@@ -1,6 +1,6 @@
-# KKM Employee and Salary Management
+# Kerala Kalamandalam Employee and Salary Management
 
-Version: 0.1.3
+Version: 0.1.4
 
 Python/Django application for Kerala Kalamandalam employee and salary management.
 
@@ -10,9 +10,21 @@ Python/Django application for Kerala Kalamandalam employee and salary management
 python3 -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
+cp settings.env.example settings.env
+# Replace DJANGO_SECRET_KEY in settings.env with a generated secret.
 python manage.py migrate
 python manage.py runserver
 ```
+
+The development settings file is required before running Django commands. For
+example, generate a replacement secret with:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Open [http://localhost:8000](http://localhost:8000); the root URL redirects to
+the Django Admin sign-in page.
 
 ## Employee module
 

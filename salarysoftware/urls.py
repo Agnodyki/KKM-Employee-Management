@@ -16,10 +16,16 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import include, path
+from django.views.generic import RedirectView
 
 from core.views import FirstLoginPasswordChangeView
 
+admin.site.site_header = 'Kerala Kalamandalam'
+admin.site.site_title = 'Kerala Kalamandalam'
+admin.site.index_title = 'Employee and payroll administration'
+
 urlpatterns = [
+    path('', RedirectView.as_view(pattern_name='admin:index', permanent=False)),
     path('admin/', admin.site.urls),
     path(
         'accounts/password_change/',

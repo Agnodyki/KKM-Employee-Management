@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=KKM Salary
-Comment=Open KKM Employee and Salary Management
+Comment=Open Kerala Kalamandalam Employee and Salary Management
 Exec=xdg-open http://localhost:8000
 Icon=applications-office
 Terminal=false
