@@ -482,7 +482,8 @@ def test_reports_generate_payslip_and_workbooks(salary_context):
 
     payslip = payslips_pdf(month)
     assert payslip['Content-Type'] == 'application/pdf'
-    assert len(re.findall(rb'/Type\s*/Page\b', payslip.content)) == 2
+    # The default payslip layout places two A5 slips side by side on one A4 page.
+    assert len(re.findall(rb'/Type\s*/Page\b', payslip.content)) == 1
 
     pay_bill = load_workbook(BytesIO(pay_bill_excel(month).content), read_only=True)
     assert pay_bill.active['A3'].value == 'Employee Code'
