@@ -660,6 +660,8 @@ def test_tax_import_admin_requires_admin_or_officer_role():
         username='synthetic-tax-staff',
         is_staff=True,
     )
+    user.account_profile.must_change_password = False
+    user.account_profile.save(update_fields=('must_change_password',))
     client = Client()
     client.force_login(user)
 

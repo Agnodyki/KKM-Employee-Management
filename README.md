@@ -194,3 +194,54 @@ be verified by the responsible officer. HRA exemptions that depend on inputs
 not present in the workbook must be entered as a declared amount with the
 employee's rent information; the application does not invent city or formula
 inputs.
+
+## Backup, security, roles, and demo data
+
+The SQLite database is copied with SQLite's online backup API, so a running
+salary service can be backed up safely. Use `python manage.py backup_database`
+in development or `sudo kkm-salary backup` on the installed package. Admins can
+also make a copy from **Core → Audit log → Create database backup**. Installed
+systems run a daily systemd timer; the default keeps the newest 30 copies.
+Restore with `sudo kkm-salary restore_database /path/to/backup.sqlite3` and
+type `RESTORE` when asked. Restore always makes a safety copy of the current
+database first.
+
+Backups go to `./backups` in development and
+`/var/lib/kkm-salary/backups` in the installed package. Set
+`KKM_BACKUP_DIR`, `KKM_BACKUP_SECONDARY_DIR`, and
+`KKM_BACKUP_RETENTION_COUNT` in `settings.env` to choose another folder, an
+optional mounted second location, and how many copies to keep. Make sure a
+second drive is mounted and writable by the `kkm-salary` service account.
+
+Copy [settings.env.example](./settings.env.example) to `settings.env` for local
+development and replace its example key with a generated secret. The installed
+package creates `/etc/kkm-salary/settings.env` with a random key. The secret
+key, allowed hosts, and debug setting are read only from this file; debug is
+off unless the file explicitly enables it. New accounts must change their
+password at first sign-in. Passwords must be at least 12 characters; five
+wrong attempts lock an account for 15 minutes. Sessions expire after 30 minutes
+of inactivity. Admins can review and unlock accounts in **Core → Account
+profiles**.
+
+Run `python manage.py configure_roles` once in a development database. The
+installed package sets up the default **Admin**, **Officer**, **Viewer**, and
+**Employee** groups after database migrations. Admin has full system access;
+Officer can enter employee and payroll data; Viewer can see only non-personal
+rule masters, not employee, salary, bank, or tax records. The Employee group is
+reserved and has no access until employee self-service is implemented. The
+read-only audit screen is available to Admins and can be filtered by user,
+date, and module.
+
+`python manage.py seed_demo` creates twelve invented employees and rules whose
+names and references begin with **DEMO**. It refuses to run if any employee is
+not marked DEMO and does not run during package installation. Use a disposable
+development database only; the seed command does not change module switches.
+The tests process three DEMO salary months and compare payroll, loan, leave,
+and synthetic annual-tax values with handwritten calculations. Test tax rules
+are invented fixtures, not real rates.
+
+For deployment, run `sudo kkm-salary check --deploy` after setting the real
+host names. A clean HTTPS deployment also needs a trusted TLS reverse proxy and
+`DJANGO_HTTPS_ENABLED=True` in `settings.env`; do not enable that flag before
+HTTPS is working. The packaged service otherwise uses HTTP and should be
+limited to a trusted local network and firewall.

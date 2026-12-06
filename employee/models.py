@@ -96,6 +96,7 @@ class RetirementAgeRule(models.Model):
 
 class Employee(models.Model):
     employee_code = models.CharField(max_length=40, unique=True)
+    is_demo = models.BooleanField(default=False, editable=False)
     pen = models.CharField(max_length=40, blank=True)
     salutation = models.ForeignKey(
         EmployeeOption,

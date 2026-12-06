@@ -1,0 +1,16 @@
+[Unit]
+Description=Create a KKM Salary database backup
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=kkm-salary
+Group=kkm-salary
+EnvironmentFile=/etc/kkm-salary/settings.env
+WorkingDirectory=/var/lib/kkm-salary
+ExecStart=/usr/bin/kkm-salary backup_database
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true

@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily KKM Salary database backup
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=1h
+Unit=kkm-salary-backup.service
+
+[Install]
+WantedBy=timers.target

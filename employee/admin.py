@@ -39,6 +39,7 @@ class EmployeeAdmin(AuditedEmployeeAdmin):
     inlines = (DutyAssignmentInline,)
     list_display = (
         'employee_code',
+        'demo_label',
         'name',
         'category',
         'designation',
@@ -50,6 +51,7 @@ class EmployeeAdmin(AuditedEmployeeAdmin):
     list_filter = ('category', 'status', 'department')
     search_fields = ('employee_code', 'pen', 'name')
     readonly_fields = (
+        'is_demo',
         'retirement_date',
         'is_phd_holder',
         'next_increment',
@@ -59,7 +61,7 @@ class EmployeeAdmin(AuditedEmployeeAdmin):
     fieldsets = (
         ('Identity', {
             'fields': (
-                'employee_code', 'pen', 'salutation', 'name',
+                'employee_code', 'is_demo', 'pen', 'salutation', 'name',
                 'date_of_birth', 'sex', 'is_phd_holder', 'phd_date',
             ),
         }),
@@ -90,6 +92,10 @@ class EmployeeAdmin(AuditedEmployeeAdmin):
             'department',
             'status',
         )
+
+    @admin.display(description='Demo data')
+    def demo_label(self, employee):
+        return 'DEMO' if employee.is_demo else ''
 
     def get_fieldsets(self, request, obj=None):
         fieldsets = super().get_fieldsets(request, obj)

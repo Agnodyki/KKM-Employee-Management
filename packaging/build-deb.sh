@@ -34,6 +34,10 @@ install -m 0755 "$PROJECT_ROOT/packaging/debian/kkm-salary-cli" \
     "$STAGE/usr/bin/kkm-salary"
 install -m 0644 "$PROJECT_ROOT/packaging/debian/kkm-salary.service" \
     "$STAGE/usr/lib/systemd/system/kkm-salary.service"
+install -m 0644 "$PROJECT_ROOT/packaging/debian/kkm-salary-backup.service" \
+    "$STAGE/usr/lib/systemd/system/kkm-salary-backup.service"
+install -m 0644 "$PROJECT_ROOT/packaging/debian/kkm-salary-backup.timer" \
+    "$STAGE/usr/lib/systemd/system/kkm-salary-backup.timer"
 install -m 0644 "$PROJECT_ROOT/packaging/debian/kkm-salary.desktop" \
     "$STAGE/usr/share/applications/kkm-salary.desktop"
 sed "s/@VERSION@/$VERSION/" "$PROJECT_ROOT/packaging/debian/control" \

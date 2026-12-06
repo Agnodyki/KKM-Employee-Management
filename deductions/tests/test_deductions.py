@@ -483,6 +483,8 @@ def test_deduction_admin_and_schedule_pages_load(deduction_context):
         is_staff=True,
         is_superuser=True,
     )
+    user.account_profile.must_change_password = False
+    user.account_profile.save(update_fields=('must_change_password',))
     client = Client()
     client.force_login(user)
 

@@ -321,6 +321,8 @@ def test_admin_import_page_previews_then_saves_cells(version_and_level):
         is_staff=True,
         is_superuser=True,
     )
+    user.account_profile.must_change_password = False
+    user.account_profile.save(update_fields=('must_change_password',))
     client = Client()
     client.force_login(user)
     url = '/admin/payscale/paymatrix/import-matrix/'
@@ -365,6 +367,8 @@ def test_admin_import_validation_errors_keep_upload_form_available(version_and_l
         is_staff=True,
         is_superuser=True,
     )
+    user.account_profile.must_change_password = False
+    user.account_profile.save(update_fields=('must_change_password',))
     client = Client()
     client.force_login(user)
 

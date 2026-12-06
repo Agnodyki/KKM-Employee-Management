@@ -21,10 +21,16 @@ case "${1:-configure}" in
 DJANGO_SECRET_KEY=$secret_key
 DJANGO_DEBUG=False
 DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
+DJANGO_HTTPS_ENABLED=False
 KKM_BIND_ADDRESS=0.0.0.0
 KKM_PORT=8000
 KKM_DATA_DIR=/var/lib/kkm-salary
 KKM_STATIC_ROOT=/opt/kkm-salary/staticfiles
+KKM_LOGIN_LOCKOUT_ATTEMPTS=5
+KKM_LOGIN_LOCKOUT_MINUTES=15
+KKM_SESSION_TIMEOUT_MINUTES=30
+KKM_BACKUP_DIR=/var/lib/kkm-salary/backups
+KKM_BACKUP_RETENTION_COUNT=30
 EOF
             chown root:kkm-salary "$temporary_settings"
             chmod 0640 "$temporary_settings"
@@ -34,13 +40,16 @@ EOF
         chmod 0640 /etc/kkm-salary/settings.env
 
         /usr/bin/kkm-salary migrate --noinput
+        /usr/bin/kkm-salary configure_roles
 
         if command -v deb-systemd-helper >/dev/null 2>&1; then
             deb-systemd-helper enable kkm-salary.service
+            deb-systemd-helper enable kkm-salary-backup.timer
         fi
         if command -v deb-systemd-invoke >/dev/null 2>&1; then
             deb-systemd-invoke daemon-reload
             deb-systemd-invoke start kkm-salary.service
+            deb-systemd-invoke start kkm-salary-backup.timer
         fi
         echo
         echo "KKM Salary is installed. Create the first officer account with:"

@@ -31,6 +31,15 @@ jobs:
           python -m pip install -r requirements.txt
           python -m pip install pyinstaller
 
+      - name: Configure CI settings
+        run: |
+          printf '%s\n' \
+            'DJANGO_SECRET_KEY=ci-only-not-a-production-secret-8sR4qV2nL6pA9xC1' \
+            'DJANGO_DEBUG=False' \
+            'DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1' \
+            > "$RUNNER_TEMP/kkm-settings.env"
+          echo "KKM_SETTINGS_FILE=$RUNNER_TEMP/kkm-settings.env" >> "$GITHUB_ENV"
+
       - name: Run tests and Django checks
         run: |
           pytest

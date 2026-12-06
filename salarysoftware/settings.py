@@ -11,33 +11,140 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 import os
-import secrets
+import shlex
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get('KKM_DATA_DIR', BASE_DIR))
 
+SYSTEM_SETTINGS_ENV = Path('/etc/kkm-salary/settings.env')
+SETTINGS_ENV_OVERRIDE = os.environ.get('KKM_SETTINGS_FILE')
+if SETTINGS_ENV_OVERRIDE:
+    SETTINGS_ENV_FILE = Path(SETTINGS_ENV_OVERRIDE).expanduser()
+else:
+    SETTINGS_ENV_FILE = (
+        SYSTEM_SETTINGS_ENV
+        if SYSTEM_SETTINGS_ENV.is_file()
+        else BASE_DIR / 'settings.env'
+    )
+
+
+def _read_settings_env(path):
+    values = {}
+    if not path.is_file():
+        return values
+    for line_number, raw_line in enumerate(
+        path.read_text(encoding='utf-8').splitlines(),
+        start=1,
+    ):
+        line = raw_line.strip()
+        if not line or line.startswith('#'):
+            continue
+        if line.startswith('export '):
+            line = line[7:].lstrip()
+        key, separator, raw_value = line.partition('=')
+        if not separator or not key.replace('_', '').isalnum():
+            raise ImproperlyConfigured(
+                f'Invalid settings.env entry on line {line_number}.'
+            )
+        try:
+            parts = shlex.split(raw_value, comments=True)
+        except ValueError as exc:
+            raise ImproperlyConfigured(
+                f'Invalid settings.env value on line {line_number}.'
+            ) from exc
+        values[key] = ' '.join(parts)
+    return values
+
+
+_SETTINGS_ENV = _read_settings_env(SETTINGS_ENV_FILE)
+
+
+def _env_bool(name, default=False):
+    value = _SETTINGS_ENV.get(name)
+    if value is None:
+        return default
+    normalized = value.strip().casefold()
+    if normalized in {'1', 'true', 'yes', 'on'}:
+        return True
+    if normalized in {'0', 'false', 'no', 'off'}:
+        return False
+    raise ImproperlyConfigured(f'{name} in settings.env must be true or false.')
+
+
+def _env_int(name, default, minimum=1):
+    value = _SETTINGS_ENV.get(name)
+    if value is None:
+        return default
+    try:
+        result = int(value)
+    except ValueError as exc:
+        raise ImproperlyConfigured(f'{name} in settings.env must be an integer.') from exc
+    if result < minimum:
+        raise ImproperlyConfigured(f'{name} in settings.env must be at least {minimum}.')
+    return result
+
+
+def _env_path(name, default):
+    value = _SETTINGS_ENV.get(name, '').strip()
+    path = Path(value).expanduser() if value else Path(default)
+    return path if path.is_absolute() else BASE_DIR / path
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY') or secrets.token_urlsafe(50)
+SECRET_KEY = _SETTINGS_ENV.get('DJANGO_SECRET_KEY', '')
+if not SECRET_KEY:
+    raise ImproperlyConfigured(
+        f'DJANGO_SECRET_KEY must be set in {SETTINGS_ENV_FILE}.',
+    )
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DJANGO_DEBUG', 'True').strip().casefold() in {
-    '1',
-    'true',
-    'yes',
-    'on',
-}
+DEBUG = _env_bool('DJANGO_DEBUG', default=False)
 
 ALLOWED_HOSTS = [
     host.strip()
-    for host in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',')
+    for host in _SETTINGS_ENV.get('DJANGO_ALLOWED_HOSTS', '').split(',')
     if host.strip()
 ]
+ACCOUNT_LOCKOUT_ATTEMPTS = _env_int('KKM_LOGIN_LOCKOUT_ATTEMPTS', 5)
+ACCOUNT_LOCKOUT_MINUTES = _env_int('KKM_LOGIN_LOCKOUT_MINUTES', 15)
+SESSION_COOKIE_AGE = _env_int('KKM_SESSION_TIMEOUT_MINUTES', 30) * 60
+SESSION_SAVE_EVERY_REQUEST = True
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False
+
+KKM_BACKUP_DIR = _env_path(
+    'KKM_BACKUP_DIR',
+    '/var/lib/kkm-salary/backups'
+    if SYSTEM_SETTINGS_ENV.is_file()
+    else BASE_DIR / 'backups',
+)
+_secondary_backup_dir = _SETTINGS_ENV.get('KKM_BACKUP_SECONDARY_DIR', '').strip()
+KKM_BACKUP_SECONDARY_DIR = (
+    _env_path('KKM_BACKUP_SECONDARY_DIR', _secondary_backup_dir)
+    if _secondary_backup_dir
+    else None
+)
+KKM_BACKUP_RETENTION_COUNT = _env_int('KKM_BACKUP_RETENTION_COUNT', 30)
+
+DJANGO_HTTPS_ENABLED = _env_bool('DJANGO_HTTPS_ENABLED', default=False)
+SECURE_SSL_REDIRECT = DJANGO_HTTPS_ENABLED
+SESSION_COOKIE_SECURE = DJANGO_HTTPS_ENABLED
+CSRF_COOKIE_SECURE = DJANGO_HTTPS_ENABLED
+SECURE_HSTS_SECONDS = 31536000 if DJANGO_HTTPS_ENABLED else 0
+SECURE_HSTS_INCLUDE_SUBDOMAINS = DJANGO_HTTPS_ENABLED
+SECURE_HSTS_PRELOAD = DJANGO_HTTPS_ENABLED
+if DJANGO_HTTPS_ENABLED:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'same-origin'
+X_FRAME_OPTIONS = 'DENY'
+CSRF_COOKIE_HTTPONLY = True
+SESSION_COOKIE_HTTPONLY = True
 
 
 # Application definition
@@ -60,6 +167,7 @@ INSTALLED_APPS = [
     'annual',
     'incometax',
 ]
+AUTHENTICATION_BACKENDS = ['core.authentication.LockoutModelBackend']
 
 PASSWORD_HASHERS = [
     'django.contrib.auth.hashers.Argon2PasswordHasher',
@@ -72,6 +180,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'core.middleware.ForcePasswordChangeMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'core.middleware.ModuleEnabledMiddleware',
@@ -119,6 +228,7 @@ AUTH_PASSWORD_VALIDATORS = [
     },
     {
         'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'OPTIONS': {'min_length': 12},
     },
     {
         'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',

@@ -8,4 +8,7 @@ from .models import AccountProfile
 @receiver(post_save, sender=get_user_model())
 def create_account_profile(sender, instance, created, **kwargs):
     if created:
-        AccountProfile.objects.get_or_create(user=instance)
+        AccountProfile.objects.get_or_create(
+            user=instance,
+            defaults={'must_change_password': True},
+        )

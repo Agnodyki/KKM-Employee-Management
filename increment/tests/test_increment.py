@@ -450,6 +450,8 @@ def test_increment_admin_calendar_and_import_pages_render(client, increment_cont
         email='',
         password='sample-password',
     )
+    user.account_profile.must_change_password = False
+    user.account_profile.save(update_fields=('must_change_password',))
     client.force_login(user)
 
     calendar_response = client.get(

@@ -1,6 +1,28 @@
+from django.shortcuts import redirect
 from django.http import HttpResponse
 
 from .models import Module
+
+
+class ForcePasswordChangeMiddleware:
+    allowed_paths = {
+        '/accounts/password_change/',
+        '/accounts/logout/',
+    }
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        user = request.user
+        if (
+            user.is_authenticated
+            and getattr(user, 'account_profile', None)
+            and user.account_profile.must_change_password
+            and request.path not in self.allowed_paths
+        ):
+            return redirect('password_change')
+        return self.get_response(request)
 
 
 class ModuleEnabledMiddleware:

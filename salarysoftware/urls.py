@@ -17,7 +17,14 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import include, path
 
+from core.views import FirstLoginPasswordChangeView
+
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path(
+        'accounts/password_change/',
+        FirstLoginPasswordChangeView.as_view(),
+        name='password_change',
+    ),
     path('accounts/', include('django.contrib.auth.urls')),
 ]

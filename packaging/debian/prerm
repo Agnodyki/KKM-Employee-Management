@@ -5,9 +5,11 @@ case "${1:-}" in
     remove|upgrade|deconfigure)
         if command -v deb-systemd-invoke >/dev/null 2>&1; then
             deb-systemd-invoke stop kkm-salary.service
+            deb-systemd-invoke stop kkm-salary-backup.timer
         fi
         if [ "${1:-}" = remove ] && command -v deb-systemd-helper >/dev/null 2>&1; then
             deb-systemd-helper disable kkm-salary.service
+            deb-systemd-helper disable kkm-salary-backup.timer
         fi
         ;;
 esac
