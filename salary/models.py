@@ -11,8 +11,19 @@ class SalaryConfiguration(models.Model):
         HALF_UP = 'ROUND_HALF_UP', 'Nearest rupee, half up'
         HALF_EVEN = 'ROUND_HALF_EVEN', 'Nearest rupee, half to even'
 
+    class PayslipLayout(models.TextChoices):
+        A5_TWO_UP = 'a5_two_up', 'A5 payslips, two per A4 page'
+        A4_ONE_UP = 'a4_one_up', 'A4 payslips, one per page'
+
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     institution_name = models.CharField(max_length=180)
+    institution_address = models.TextField(blank=True)
+    logo = models.ImageField(upload_to='salary/logos/', blank=True, null=True)
+    payslip_layout = models.CharField(
+        max_length=20,
+        choices=PayslipLayout.choices,
+        default=PayslipLayout.A5_TWO_UP,
+    )
     da_rounding_rule = models.CharField(
         max_length=20,
         choices=RoundingRule.choices,

@@ -13,6 +13,35 @@ body {
   background: #f6f8f9;
 }
 
+/* Keep the navigation available while long admin pages are being scrolled. */
+#nav-sidebar.sticky,
+#toggle-nav-sidebar.sticky {
+  position: sticky;
+  top: 0;
+}
+
+#nav-sidebar.sticky {
+  height: 100vh;
+  max-height: 100vh;
+  align-self: flex-start;
+}
+
+.kkm-date-input {
+  min-width: 10em;
+}
+
+.kkm-calendar-year {
+  display: flex;
+  gap: 4px;
+  padding: 6px 8px;
+  background: var(--kkm-soft);
+}
+
+.kkm-calendar-year select {
+  flex: 1;
+  min-width: 0;
+}
+
 #header {
   background: var(--kkm-green-dark);
   padding: 12px 24px;
@@ -51,6 +80,18 @@ body {
   background: var(--kkm-green);
   font-size: 12px;
   letter-spacing: .02em;
+}
+
+.kkm-context-links {
+  float: right;
+  display: flex;
+  gap: 16px;
+}
+
+.kkm-context-links a,
+.kkm-context-links a:visited,
+#kkm-role {
+  color: #e7f4ee;
 }
 
 #content,

@@ -1,0 +1,11 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <div class="module">
+    <h2>About</h2>
+    <p>Kerala Kalamandalam Employee and Payroll Administration</p>
+    <p>Version {{ version }}</p>
+    <p>Manage employee records, salary processing, leave, increments, deductions, tax, and related reports from one secure administrative workspace.</p>
+    <p><a href="{% url 'version_history' %}">View version history</a></p>
+  </div>
+{% endblock %}

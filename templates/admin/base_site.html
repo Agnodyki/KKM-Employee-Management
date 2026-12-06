@@ -8,6 +8,11 @@
   <link rel="icon" type="image/png" href="{% static 'admin/images/kalamandalam-logo.png' %}">
 {% endblock %}
 
+{% block extrabody %}
+  {{ block.super }}
+  <script src="{% static 'admin/kkm.js' %}"></script>
+{% endblock %}
+
 {% block extrastyle %}
   {{ block.super }}
   <link rel="stylesheet" href="{% static 'admin/kkm.css' %}">
@@ -22,6 +27,21 @@
   </h1>
 {% endblock %}
 
+{% block userlinks %}
+  <span id="kkm-role">Role:
+    {% if user.is_superuser %}Admin{% else %}
+      {% for group in user.groups.all %}{% if not forloop.first %}, {% endif %}{{ group.name }}{% empty %}Staff{% endfor %}
+    {% endif %}
+  </span> /
+  {{ block.super }}
+{% endblock %}
+
 {% block nav-global %}
-  <div id="kkm-context">Employee and payroll administration</div>
+  <div id="kkm-context">
+    Employee and payroll administration
+    <span class="kkm-context-links">
+      <a href="{% url 'about' %}">About</a>
+      <a href="{% url 'version_history' %}">Version history</a>
+    </span>
+  </div>
 {% endblock %}

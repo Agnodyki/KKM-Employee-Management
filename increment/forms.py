@@ -37,8 +37,12 @@ class CASRuleImportForm(forms.Form):
 
 class IncrementMonthForm(forms.Form):
     month = forms.DateField(
-        input_formats=('%Y-%m-%d',),
-        help_text='Enter the first day of the month, for example 2026-07-01.',
+        input_formats=('%d/%m/%Y', '%Y-%m-%d'),
+        help_text='Enter the first day of the month, for example 01/07/2026.',
+        widget=forms.DateInput(
+            format='%d/%m/%Y',
+            attrs={'class': 'kkm-date-input', 'placeholder': 'DD/MM/YYYY', 'inputmode': 'numeric'},
+        ),
     )
 
     def clean_month(self):
@@ -53,7 +57,10 @@ class CASPromotionForm(forms.Form):
     designation = forms.ModelChoiceField(queryset=None)
     pay_level = forms.ModelChoiceField(queryset=None)
     pay_matrix = forms.ModelChoiceField(queryset=None)
-    effective_date = forms.DateField()
+    effective_date = forms.DateField(
+        input_formats=('%d/%m/%Y', '%Y-%m-%d'),
+        widget=forms.DateInput(format='%d/%m/%Y', attrs={'class': 'kkm-date-input', 'placeholder': 'DD/MM/YYYY', 'inputmode': 'numeric'}),
+    )
     qualification_category = forms.ChoiceField(choices=())
     order_reference = forms.CharField(max_length=180)
 
@@ -79,7 +86,10 @@ class CASPromotionForm(forms.Form):
 class AdvanceIncrementForm(forms.Form):
     employee = forms.ModelChoiceField(queryset=None)
     qualification_category = forms.ChoiceField(choices=())
-    effective_date = forms.DateField()
+    effective_date = forms.DateField(
+        input_formats=('%d/%m/%Y', '%Y-%m-%d'),
+        widget=forms.DateInput(format='%d/%m/%Y', attrs={'class': 'kkm-date-input', 'placeholder': 'DD/MM/YYYY', 'inputmode': 'numeric'}),
+    )
 
     def __init__(self, *args, **kwargs):
         from employee.models import Employee

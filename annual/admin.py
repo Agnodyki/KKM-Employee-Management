@@ -8,7 +8,7 @@ from core.permissions import can_view_tax_data
 
 from .forms import AnnualReportForm
 from .models import AnnualReport
-from .reports import annual_grid_excel
+from .reports import annual_consolidated_pdf, annual_grid_excel
 from .services import employee_annual_summary
 
 
@@ -47,6 +47,11 @@ class AnnualReportAdmin(admin.ModelAdmin):
                 self.admin_site.admin_view(self.export_view),
                 name='annual_annualreport_export',
             ),
+            path(
+                'consolidated.pdf',
+                self.admin_site.admin_view(self.consolidated_view),
+                name='annual_annualreport_consolidated',
+            ),
         ]
         return custom + super().get_urls()
 
@@ -81,3 +86,11 @@ class AnnualReportAdmin(admin.ModelAdmin):
             form.cleaned_data['employee'],
             form.cleaned_data['tax_year_start'],
         )
+
+    def consolidated_view(self, request):
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        form = AnnualReportForm(request.GET or None)
+        if not form.is_valid():
+            raise ValidationError('Select a valid tax year before exporting.')
+        return annual_consolidated_pdf(form.cleaned_data['tax_year_start'])

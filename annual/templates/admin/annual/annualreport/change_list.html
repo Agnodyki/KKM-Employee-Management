@@ -16,6 +16,7 @@
     </p>
     <p>
       <a href="{% url 'admin:annual_annualreport_export' %}?employee={{ summary.employee.pk }}&tax_year_start={{ summary.tax_year_start|date:'Y-m-d' }}">Download Excel grid</a>
+      | <a href="{% url 'admin:annual_annualreport_consolidated' %}?tax_year_start={{ summary.tax_year_start|date:'Y-m-d' }}">Download consolidated annual salary PDF</a>
     </p>
     <div style="overflow-x:auto">
       <table>

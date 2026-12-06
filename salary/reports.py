@@ -2,12 +2,13 @@ from io import BytesIO
 from xml.sax.saxutils import escape
 
 from django.core.exceptions import ValidationError
+from django.conf import settings
 from django.http import HttpResponse
 from openpyxl import Workbook
 from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4
+from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.units import mm
-from reportlab.lib.utils import simpleSplit
+from reportlab.lib.utils import ImageReader, simpleSplit
 from reportlab.pdfgen import canvas
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
@@ -30,6 +31,13 @@ def _institution_name():
     if configuration is None:
         raise ValidationError('Configure the institution name before printing reports.')
     return configuration.institution_name
+
+
+def _configuration():
+    configuration = SalaryConfiguration.objects.filter(pk=1).first()
+    if configuration is None:
+        raise ValidationError('Configure the institution before printing reports.')
+    return configuration
 
 
 def _month_employee_data(month):
@@ -79,13 +87,17 @@ def _response(content, content_type, filename):
 
 def payslips_pdf(month):
     _require_processed(month)
-    institution = _institution_name()
+    configuration = _configuration()
+    institution = configuration.institution_name
     data = _month_employee_data(month)
     buffer = BytesIO()
-    pdf = canvas.Canvas(buffer, pagesize=A4)
-    page_width, page_height = A4
+    one_up = configuration.payslip_layout == SalaryConfiguration.PayslipLayout.A4_ONE_UP
+    page_size = A4 if one_up else landscape(A4)
+    pdf = canvas.Canvas(buffer, pagesize=page_size)
+    page_width, page_height = page_size
+    panel_width = page_width if one_up else page_width / 2
 
-    for item in data:
+    def draw_payslip(item, offset_x, width, height):
         employee = item['employee']
         snapshot = item['snapshot']
         totals = item['totals']
@@ -93,22 +105,53 @@ def payslips_pdf(month):
         credits = [line for line in lines if line.side == SalaryLine.Side.CREDIT]
         debits = [line for line in lines if line.side == SalaryLine.Side.DEBIT]
 
-        y = page_height - 30
+        margin = 20
+        y = height - 24
+        logo_path = (
+            configuration.logo.path
+            if configuration.logo
+            else settings.BASE_DIR / 'static/admin/images/kalamandalam-logo.png'
+        )
+        if logo_path:
+            try:
+                pdf.drawImage(
+                    ImageReader(logo_path),
+                    offset_x + margin,
+                    y - 30,
+                    width=30,
+                    height=30,
+                    preserveAspectRatio=True,
+                    mask='auto',
+                )
+            except (OSError, ValueError):
+                pass
+        text_x = offset_x + margin + 36
+        header_width = width - (text_x - offset_x) - margin
         pdf.setFont('Helvetica-Bold', 13)
         for header_line in simpleSplit(
             institution,
             'Helvetica-Bold',
             13,
-            page_width - 68,
+            header_width,
         ):
-            pdf.drawCentredString(page_width / 2, y, header_line)
+            pdf.drawCentredString(text_x + header_width / 2, y, header_line)
             y -= 15
+        if configuration.institution_address:
+            pdf.setFont('Helvetica', 7)
+            for address_line in simpleSplit(
+                configuration.institution_address.replace('\n', ', '),
+                'Helvetica',
+                7,
+                header_width,
+            ):
+                pdf.drawCentredString(text_x + header_width / 2, y, address_line)
+                y -= 9
         y -= 2
         pdf.setFont('Helvetica-Bold', 11)
-        pdf.drawCentredString(page_width / 2, y, 'SALARY SLIP')
+        pdf.drawCentredString(offset_x + width / 2, y, 'SALARY SLIP')
         y -= 16
         pdf.setFont('Helvetica', 9)
-        pdf.drawCentredString(page_width / 2, y, month.month.strftime('%B %Y'))
+        pdf.drawCentredString(offset_x + width / 2, y, month.month.strftime('%B %Y'))
         y -= 23
 
         salutation = f'{employee.salutation.label} ' if employee.salutation_id else ''
@@ -131,17 +174,17 @@ def payslips_pdf(month):
                 detail,
                 'Helvetica',
                 8,
-                page_width - 68,
+                width - 2 * margin,
             ):
-                pdf.drawString(34, y, detail_line)
+                pdf.drawString(offset_x + margin, y, detail_line)
                 y -= 10
 
         y -= 9
         column_gap = 14
-        margin = 34
-        column_width = (page_width - 2 * margin - column_gap) / 2
-        left_x = margin
+        column_width = (width - 2 * margin - column_gap) / 2
+        left_x = offset_x + margin
         right_x = margin + column_width + column_gap
+        right_x += offset_x
         amount_width = 56
         head_width = column_width - amount_width - 10
         pdf.setFont('Helvetica-Bold', 9)
@@ -172,10 +215,10 @@ def payslips_pdf(month):
         debit_rows = display_rows(debits)
         max_rows = max(len(credit_rows), len(debit_rows))
         row_height = 13
-        totals_top = 124
+        totals_top = 78
         if y - max_rows * row_height < totals_top:
             raise ValidationError(
-                f'{employee.employee_code} has too many salary lines for one A4 page.'
+                f'{employee.employee_code} has too many salary lines for one payslip page.'
             )
 
         pdf.setFont('Helvetica', 8)
@@ -210,11 +253,22 @@ def payslips_pdf(month):
             amount_in_words(totals['net']),
             'Helvetica',
             8,
-            page_width - 68,
+            width - 2 * margin,
         )
-        for line_number, word_line in enumerate(word_lines):
+        for line_number, word_line in enumerate(word_lines[:2]):
             pdf.drawString(left_x, y - 14 - (line_number * 10), word_line)
-        pdf.showPage()
+
+    for index, item in enumerate(data):
+        if one_up:
+            draw_payslip(item, 0, panel_width, page_height)
+            pdf.showPage()
+        elif index % 2 == 0:
+            draw_payslip(item, 0, panel_width, page_height)
+            if index == len(data) - 1:
+                pdf.showPage()
+        else:
+            draw_payslip(item, panel_width, panel_width, page_height)
+            pdf.showPage()
 
     pdf.save()
     return _response(

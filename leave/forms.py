@@ -12,6 +12,12 @@ from .models import (
 )
 
 
+DATE_WIDGET = forms.DateInput(
+    format='%d/%m/%Y',
+    attrs={'class': 'kkm-date-input', 'placeholder': 'DD/MM/YYYY', 'inputmode': 'numeric'},
+)
+
+
 class LeaveTypeAdminForm(forms.ModelForm):
     class Meta:
         model = LeaveType
@@ -65,6 +71,8 @@ class LeaveWorkflowForm(forms.Form):
     )
     approved_to_date = forms.DateField(
         required=False,
+        input_formats=('%d/%m/%Y', '%Y-%m-%d'),
+        widget=DATE_WIDGET,
         help_text='Optional shorter end date when sanctioning fewer days.',
     )
 
@@ -89,8 +97,8 @@ class LeaveWorkflowForm(forms.Form):
 
 
 class LeavePeriodForm(forms.Form):
-    period_start = forms.DateField()
-    period_end = forms.DateField()
+    period_start = forms.DateField(input_formats=('%d/%m/%Y', '%Y-%m-%d'), widget=DATE_WIDGET)
+    period_end = forms.DateField(input_formats=('%d/%m/%Y', '%Y-%m-%d'), widget=DATE_WIDGET)
     kind = forms.ChoiceField(choices=LeaveCreditRun.Kind.choices)
 
     def clean(self):
@@ -113,8 +121,8 @@ class LeaveReportForm(forms.Form):
         queryset=Employee.objects.all(),
         required=False,
     )
-    from_date = forms.DateField(required=False)
-    to_date = forms.DateField(required=False)
+    from_date = forms.DateField(required=False, input_formats=('%d/%m/%Y', '%Y-%m-%d'), widget=DATE_WIDGET)
+    to_date = forms.DateField(required=False, input_formats=('%d/%m/%Y', '%Y-%m-%d'), widget=DATE_WIDGET)
 
     def clean(self):
         cleaned = super().clean()

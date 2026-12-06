@@ -2,7 +2,14 @@ from io import BytesIO
 
 from django.http import HttpResponse
 from openpyxl import Workbook
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.units import mm
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from employee.models import Employee
+from salary.models import SalaryConfiguration
 from .services import employee_annual_summary
 
 
@@ -61,5 +68,70 @@ def annual_grid_excel(employee, tax_year_start):
     response['Content-Disposition'] = (
         f'attachment; filename="annual-{employee.employee_code}-'
         f'{tax_year_start.year}-{tax_year_start.year + 1}.xlsx"'
+    )
+    return response
+
+
+def annual_consolidated_pdf(tax_year_start):
+    configuration = SalaryConfiguration.objects.filter(pk=1).first()
+    institution = configuration.institution_name if configuration else 'Institution'
+    rows = []
+    for employee in Employee.objects.select_related('category', 'department').order_by(
+        'category__label', 'department__name', 'employee_code'
+    ):
+        summary = employee_annual_summary(employee, tax_year_start)
+        rows.append([
+            employee.employee_code,
+            employee.name,
+            employee.category.label,
+            employee.department.name,
+            summary['projected_gross'],
+            summary['projected_deductions'],
+            summary['projected_gross'] - summary['projected_deductions'],
+        ])
+    buffer = BytesIO()
+    document = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        rightMargin=12 * mm,
+        leftMargin=12 * mm,
+        topMargin=14 * mm,
+        bottomMargin=14 * mm,
+    )
+    styles = getSampleStyleSheet()
+    content = [
+        Paragraph(institution, styles['Title']),
+        Paragraph(
+            f'Consolidated annual salary: {tax_year_start:%d/%m/%Y} - '
+            f'{tax_year_start.year + 1:04d}/03/31',
+            styles['Heading2'],
+        ),
+        Spacer(1, 8),
+    ]
+    table_rows = [['Employee code', 'Employee', 'Group', 'Section', 'Gross', 'Deductions', 'Net']]
+    table_rows.extend(rows)
+    table_rows.append([
+        '', 'Totals', '', '',
+        sum(row[4] for row in rows),
+        sum(row[5] for row in rows),
+        sum(row[6] for row in rows),
+    ])
+    table = Table(table_rows, repeatRows=1, colWidths=[22 * mm, 36 * mm, 28 * mm, 28 * mm, 22 * mm, 24 * mm, 22 * mm])
+    table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#176b52')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+        ('GRID', (0, 0), (-1, -1), 0.25, colors.grey),
+        ('ALIGN', (4, 1), (-1, -1), 'RIGHT'),
+        ('FONTSIZE', (0, 0), (-1, -1), 7),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+    ]))
+    content.append(table)
+    document.build(content)
+    response = HttpResponse(buffer.getvalue(), content_type='application/pdf')
+    response['Content-Disposition'] = (
+        f'attachment; filename="annual-consolidated-{tax_year_start.year}-'
+        f'{tax_year_start.year + 1}.pdf"'
     )
     return response

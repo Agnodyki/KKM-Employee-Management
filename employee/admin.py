@@ -1,3 +1,4 @@
+from django import forms
 from django.contrib import admin
 from django.db.models import Q
 
@@ -7,6 +8,7 @@ from core.permissions import can_view_tax_data
 from dutyallowance.admin import DutyAssignmentInline
 from dutyallowance.audit import save_audited_formset
 from dutyallowance.models import DutyAssignment
+from payscale.models import PayScheme
 
 from .models import (
     Department,
@@ -34,6 +36,21 @@ class AuditedEmployeeAdmin(admin.ModelAdmin):
         )
 
 
+class PaySchemeFilter(admin.SimpleListFilter):
+    title = 'pay scale'
+    parameter_name = 'pay_scheme'
+
+    def lookups(self, request, model_admin):
+        return PayScheme.choices
+
+    def queryset(self, request, queryset):
+        if self.value():
+            return queryset.filter(
+                payscale_assignments__pay_level__scale_version__scheme=self.value(),
+            ).distinct()
+        return queryset
+
+
 @admin.register(Employee)
 class EmployeeAdmin(AuditedEmployeeAdmin):
     inlines = (DutyAssignmentInline,)
@@ -44,11 +61,18 @@ class EmployeeAdmin(AuditedEmployeeAdmin):
         'category',
         'designation',
         'department',
+        'pay_scale',
         'status',
         'retirement_date',
         'next_increment',
     )
-    list_filter = ('category', 'status', 'department')
+    list_filter = (
+        'category',
+        'department',
+        'designation',
+        'status',
+        PaySchemeFilter,
+    )
     search_fields = ('employee_code', 'pen', 'name')
     readonly_fields = (
         'is_demo',
@@ -83,6 +107,19 @@ class EmployeeAdmin(AuditedEmployeeAdmin):
         }),
     )
 
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        formfield = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name in {'employee_code', 'pen'} and formfield is not None:
+            formfield.widget = forms.TextInput(attrs={
+                'class': 'vTextField kkm-identifier-input',
+                'autocomplete': 'off',
+                'inputmode': 'text',
+                'pattern': '[A-Za-z0-9-]+',
+                'title': 'Use letters, numbers, or hyphens.',
+            })
+            formfield.help_text = 'Letters and numbers are accepted.'
+        return formfield
+
     def get_queryset(self, request):
         return super().get_queryset(request).select_related(
             'salutation',
@@ -96,6 +133,13 @@ class EmployeeAdmin(AuditedEmployeeAdmin):
     @admin.display(description='Demo data')
     def demo_label(self, employee):
         return 'DEMO' if employee.is_demo else ''
+
+    @admin.display(description='Pay scale', ordering='payscale_assignments__pay_level__scale_version__scheme')
+    def pay_scale(self, employee):
+        assignment = employee.payscale_assignments.order_by('-effective_from').first()
+        if assignment is None:
+            return 'Not assigned'
+        return assignment.pay_level.scale_version.get_scheme_display()
 
     def get_fieldsets(self, request, obj=None):
         fieldsets = super().get_fieldsets(request, obj)

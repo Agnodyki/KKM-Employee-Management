@@ -19,7 +19,12 @@ from django.urls import include, path
 from django.contrib.auth import get_user_model
 from django.shortcuts import redirect
 
-from core.views import FirstLoginPasswordChangeView, InitialOfficerSetupView
+from core.views import (
+    FirstLoginPasswordChangeView,
+    InitialOfficerSetupView,
+    about_view,
+    version_history_view,
+)
 
 admin.site.site_header = 'Kerala Kalamandalam'
 admin.site.site_title = 'Kerala Kalamandalam'
@@ -35,6 +40,8 @@ def entrypoint(request):
 urlpatterns = [
     path('', entrypoint, name='entrypoint'),
     path('setup/', InitialOfficerSetupView.as_view(), name='initial_officer_setup'),
+    path('about/', about_view, name='about'),
+    path('version-history/', version_history_view, name='version_history'),
     path('admin/', admin.site.urls),
     path(
         'accounts/password_change/',

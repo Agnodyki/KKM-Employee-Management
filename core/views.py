@@ -3,9 +3,18 @@ from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.views import PasswordChangeView
 from django.db import transaction
 from django.http import Http404
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
 from django.views.generic import CreateView
+
+from salarysoftware import __version__
+
+
+VERSION_HISTORY = (
+    ('0.1.12', 'Current release', 'Shared date handling, reporting templates, admin navigation, roles, and employee grouping improvements.'),
+    ('0.1.11', 'Previous release', 'Salary administration, leave, payroll, tax, increment, and reporting modules.'),
+    ('0.1.0', 'Initial release', 'Core employee and salary administration workflow.'),
+)
 
 
 class InitialOfficerSetupView(CreateView):
@@ -44,3 +53,23 @@ class FirstLoginPasswordChangeView(PasswordChangeView):
         profile.must_change_password = False
         profile.save(update_fields=('must_change_password',))
         return response
+
+
+def about_view(request):
+    if not request.user.is_authenticated or not request.user.is_staff:
+        from django.contrib.auth.views import redirect_to_login
+        return redirect_to_login(request.get_full_path())
+    return render(request, 'admin/about.html', {
+        'title': 'About Kerala Kalamandalam Employee and Payroll Administration',
+        'version': __version__,
+    })
+
+
+def version_history_view(request):
+    if not request.user.is_authenticated or not request.user.is_staff:
+        from django.contrib.auth.views import redirect_to_login
+        return redirect_to_login(request.get_full_path())
+    return render(request, 'admin/version_history.html', {
+        'title': 'Version history',
+        'version_history': VERSION_HISTORY,
+    })
