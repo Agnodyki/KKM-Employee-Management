@@ -1,0 +1,40 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+  <p>Monthly amounts use each holder's current basic pay. Part-month proration is applied when salary is processed.</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Employee</th>
+        <th>Duty</th>
+        <th>From</th>
+        <th>To</th>
+        <th>Order reference</th>
+        <th>Monthly allowance</th>
+        <th>Taxable</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <td>{{ row.assignment.employee }}</td>
+          <td>{{ row.assignment.duty_type.name }}</td>
+          <td>{{ row.assignment.from_date }}</td>
+          <td>{{ row.assignment.to_date|default:"Open" }}</td>
+          <td>{{ row.assignment.order_reference }}</td>
+          <td>
+            {% if row.allowance_amount != None %}
+              {{ row.allowance_amount }}
+            {% else %}
+              {{ row.amount_message }}
+            {% endif %}
+          </td>
+          <td>{{ row.assignment.duty_type.taxable|yesno:"Yes,No,To be confirmed" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7">There are no current duty holders.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

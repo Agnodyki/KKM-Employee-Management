@@ -11,6 +11,7 @@ from django.core.exceptions import ValidationError
 from django.test import Client, RequestFactory
 from openpyxl import load_workbook
 
+from core.admin import AuditLogAdmin
 from core.models import AuditLog, Module
 from employee.models import (
     Department,
@@ -27,7 +28,11 @@ from payscale.models import (
     PayScaleVersion,
     PayScheme,
 )
-from salary.admin import SalaryEmployeeInputAdmin
+from salary.admin import (
+    SalaryEmployeeInputAdmin,
+    SalaryLineAdmin,
+    SalaryMonthAdmin,
+)
 from salary.models import (
     SalaryConfiguration,
     SalaryEmployeeInput,
@@ -395,6 +400,75 @@ def test_salary_module_is_disabled_and_depends_on_required_modules():
     assert module.enabled is False
     assert module.depends_on == ['core', 'employee', 'payscale']
     assert Client().get('/admin/salary/salarymonth/').status_code == 503
+
+
+@pytest.mark.django_db
+def test_non_tax_roles_cannot_view_tax_salary_data(salary_context):
+    employee = create_test_employee(salary_context)
+    month = create_salary_month()
+    tax_line = SalaryLine.objects.create(
+        employee=employee,
+        salary_month=month,
+        side=SalaryLine.Side.DEBIT,
+        head_name='Income Tax TDS',
+        amount=100,
+    )
+    SalaryLine.objects.create(
+        employee=employee,
+        salary_month=month,
+        side=SalaryLine.Side.CREDIT,
+        head_name='Synthetic taxable allowance',
+        amount=1000,
+        taxable=True,
+    )
+    AuditLog.objects.create(
+        actor=salary_context['actor'],
+        action='tax.declaration.updated',
+        app_label='incometax',
+    )
+    AuditLog.objects.create(
+        actor=salary_context['actor'],
+        action='salary.month.processed',
+        app_label='salary',
+    )
+    visible_log = AuditLog.objects.create(
+        actor=salary_context['actor'],
+        action='salary.month.locked',
+        app_label='salary',
+    )
+    request = RequestFactory().get('/admin/')
+    request.user = salary_context['actor']
+    line_admin = SalaryLineAdmin(SalaryLine, admin.site)
+    audit_admin = AuditLogAdmin(AuditLog, admin.site)
+
+    assert 'taxable' not in line_admin.get_list_display(request)
+    assert all(
+        'taxable' not in options['fields']
+        for _title, options in line_admin.get_fieldsets(request)
+    )
+    assert list(line_admin.get_queryset(request)) == [
+        SalaryLine.objects.get(
+            employee=employee,
+            salary_month=month,
+            head_name='Synthetic taxable allowance',
+        ),
+    ]
+    assert list(audit_admin.get_queryset(request)) == [visible_log]
+    assert tax_line not in line_admin.get_queryset(request)
+
+    month_admin = SalaryMonthAdmin(SalaryMonth, admin.site)
+    summary = month_admin.processing_issues_summary(SimpleNamespace(
+        processing_issues=[
+            {
+                'employee_code': employee.employee_code,
+                'employee_name': employee.name,
+                'reason': 'No income tax declaration exists.',
+            },
+        ],
+    ))
+    assert summary == [{
+        'reason': 'Tax calculation needs attention from an Admin or Officer.',
+    }]
 
 
 @pytest.mark.django_db

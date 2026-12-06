@@ -2,6 +2,11 @@ from django.contrib import admin
 from django.db.models import Q
 
 from core.models import AuditLog, Module
+from core.permissions import can_view_tax_data
+
+from dutyallowance.admin import DutyAssignmentInline
+from dutyallowance.audit import save_audited_formset
+from dutyallowance.models import DutyAssignment
 
 from .models import (
     Department,
@@ -31,6 +36,7 @@ class AuditedEmployeeAdmin(admin.ModelAdmin):
 
 @admin.register(Employee)
 class EmployeeAdmin(AuditedEmployeeAdmin):
+    inlines = (DutyAssignmentInline,)
     list_display = (
         'employee_code',
         'name',
@@ -84,6 +90,44 @@ class EmployeeAdmin(AuditedEmployeeAdmin):
             'department',
             'status',
         )
+
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if can_view_tax_data(request.user):
+            return fieldsets
+        return [
+            (
+                title,
+                {
+                    **options,
+                    'fields': tuple(
+                        field
+                        for field in options['fields']
+                        if field != 'pan'
+                    ),
+                },
+            )
+            for title, options in fieldsets
+        ]
+
+    def get_inline_instances(self, request, obj=None):
+        inlines = super().get_inline_instances(request, obj)
+        if not Module.objects.filter(
+            app_label='dutyallowance',
+            enabled=True,
+        ).exists():
+            return [
+                inline
+                for inline in inlines
+                if not isinstance(inline, DutyAssignmentInline)
+            ]
+        return inlines
+
+    def save_formset(self, request, form, formset, change):
+        if formset.model is DutyAssignment:
+            save_audited_formset(request, formset)
+            return
+        super().save_formset(request, form, formset, change)
 
     @admin.display(description='Next increment')
     def next_increment(self, employee):

@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.contrib import messages
 
+from .permissions import can_view_tax_data
 from .models import AccountProfile, AuditLog, Module
 from .services import set_module_enabled
 
@@ -53,6 +54,14 @@ class AuditLogAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request):
         return False
+
+    def get_queryset(self, request):
+        queryset = super().get_queryset(request)
+        if not can_view_tax_data(request.user):
+            queryset = queryset.exclude(app_label='incometax').exclude(
+                action='salary.month.processed',
+            )
+        return queryset
 
 
 @admin.register(AccountProfile)

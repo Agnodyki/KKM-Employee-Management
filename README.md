@@ -1,6 +1,6 @@
 # KKM Employee and Salary Management
 
-Version: 0.1.2
+Version: 0.1.3
 
 Python/Django application for Kerala Kalamandalam employee and salary management.
 
@@ -133,3 +133,64 @@ headings: `Scheme`, `Increment Dates`, `Minimum Qualifying Service Months`,
 `Qualification Category`, `Minimum Service Years`, `Effective From`,
 `Effective To`, `Order Reference`, and `Status`; select the applicable pay
 scale version on the import form.
+
+## Duty allowance module
+
+The Duty Allowance app is separate and switchable. It requires Core, Employee,
+and Salary to be enabled. Its initial duty types are Principal, Controller of
+Examinations, Warden, Vice Principal, Head of Department, NSS Officer, NCC
+Officer, and Bursar. They have no rates or tax treatment prefilled and start
+marked **To be confirmed**. Add the approved calculation, amount or percentage,
+effective date, order reference, and taxable status before using a duty type.
+For variable fixed allowances, add basic-pay bands in the duty type's editable
+slab table.
+
+Duty assignments are managed on the employee screen and in the Duty Assignment
+admin list. Current and past assignments are shown with their dates. The same
+employee cannot have overlapping assignments for one duty type. During salary
+processing, each active assignment creates its own credit line; partial months
+are prorated by calendar days. Employees with an unconfirmed rate or a missing
+matching pay slab are skipped with a clear processing issue rather than paid
+zero. The taxable flag is copied onto each generated salary line. A current
+duty-holder report shows the current monthly allowance using current basic pay.
+
+Duty types can also be imported from a validated and previewed `.xlsx` workbook
+with one `Duty Types` sheet and the headings `Name`, `Calculation Type`,
+`Amount or Percentage`, `Taxable`, `Effective From`, `Order Reference`, and
+`Active`. Calculation types are `Fixed amount`, `Percentage of basic`, or
+`Slab amount by basic pay`; slab bands are entered in Admin after import.
+
+## Annual and Income Tax modules
+
+The Annual app is switchable and depends on Core, Employee, and Salary. It
+reports employee salary lines from locked months by month and head, including
+their taxable/exempt status, and exports an Excel grid. For the running tax
+year, it separates locked actuals from estimates projected from the latest
+locked salary month.
+
+The Income Tax app is switchable and depends on Annual. Only Admin and Officer
+accounts can view employee tax declarations, PAN, and tax statements. Import
+the supplied `Tax_Rules_Template_TY2026-27.xlsx` through Income Tax Admin to
+validate, preview, and activate a dated tax-rule version. The supplied rows are
+not treated as verified tax advice: with the default verification setting ON,
+all rule rows must be marked **Verified** and the rule set must include
+**Verified on** and **Verified by** before activation. Download a blank
+template from the import screen; the original workbook for each attempt is
+retained with its validation outcome in the audit history.
+
+Create one tax declaration per employee and tax year, including regime, age
+group, other income, rent paid, and deduction items from the imported rules.
+The statement is available as PDF and Excel, with an all-employees Excel
+summary. When Income Tax is enabled, salary processing adds a monthly TDS debit
+using locked-month actuals and the current estimate. It blocks that employee
+with a clear issue if the declaration or a verified rule set is missing, or a
+salary credit lacks a taxable/exempt classification; it does not guess a tax
+amount. Locked TDS lines retain the rule-set version and calculation snapshot
+used at processing time.
+
+The tax app does not fetch tax law or embed tax rates. All rates, thresholds,
+deduction limits, and cess values come from the imported rule tables and must
+be verified by the responsible officer. HRA exemptions that depend on inputs
+not present in the workbook must be entered as a declared amount with the
+employee's rent information; the application does not invent city or formula
+inputs.

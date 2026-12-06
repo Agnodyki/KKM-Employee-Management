@@ -1,0 +1,6 @@
+{% extends "admin/change_list.html" %}
+
+{% block object-tools-items %}
+  <li><a href="{% url 'admin:dutyallowance_dutyassignment_current_holders' %}">Current duty holders and allowance amounts</a></li>
+  {{ block.super }}
+{% endblock %}

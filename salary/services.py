@@ -135,6 +135,14 @@ def process_salary_month(
         app_label='leave',
         enabled=True,
     ).exists()
+    duty_allowance_enabled = Module.objects.filter(
+        app_label='dutyallowance',
+        enabled=True,
+    ).exists()
+    incometax_enabled = Module.objects.filter(
+        app_label='incometax',
+        enabled=True,
+    ).exists()
     if deductions_enabled:
         from deductions.services import (
             build_employee_deduction_lines,
@@ -262,6 +270,22 @@ def process_salary_month(
             issues.append(_issue(employee, f'No DA rate is available for {scheme_name}.'))
             continue
 
+        duty_lines = []
+        if duty_allowance_enabled:
+            from dutyallowance.services import build_employee_duty_allowance_lines
+
+            duty_lines, duty_issues = build_employee_duty_allowance_lines(
+                employee=employee,
+                salary_month=month,
+                month_start=month_start,
+                month_end=month_end,
+                basic_pay=cell.basic_pay,
+                rounding_rule=rounding_rule,
+            )
+            if duty_issues:
+                issues.append(_issue(employee, '; '.join(duty_issues)))
+                continue
+
         lop_days = employee_inputs.get(employee.pk, 0)
         manual_lop_days = lop_days
         half_pay_days = Decimal('0')
@@ -283,6 +307,9 @@ def process_salary_month(
                 ).aggregate(total=Sum('amount'))['total']
                 or 0
             )
+        other_credit_total = manual_credit_total + sum(
+            line.amount for line in duty_lines
+        )
         if leave_enabled:
             from leave.services import salary_leave_adjustments
             from leave.models import LeaveType
@@ -330,6 +357,7 @@ def process_salary_month(
                 head_name='Basic Pay',
                 amount=basic_pay,
                 head_order=0,
+                taxable=True,
                 rate_or_percentage=Decimal(basic_pay),
                 rate_label='Basic pay from assigned cell',
                 calculation_snapshot=snapshot,
@@ -341,6 +369,7 @@ def process_salary_month(
                 head_name='DA',
                 amount=da_amount,
                 head_order=1,
+                taxable=True,
                 rate_or_percentage=da_percentage,
                 rate_label='DA percentage',
                 calculation_snapshot={
@@ -350,6 +379,7 @@ def process_salary_month(
                 },
             ),
         ]
+        employee_lines.extend(duty_lines)
         loan_recoveries = []
         if deductions_enabled:
             deduction_lines, loan_recoveries, deduction_issue = (
@@ -358,7 +388,7 @@ def process_salary_month(
                     salary_month=month,
                     basic_pay=basic_pay,
                     da_amount=da_amount,
-                    gross_credits=basic_pay + da_amount + manual_credit_total,
+                    gross_credits=basic_pay + da_amount + other_credit_total,
                     rounding_rule=rounding_rule,
                 )
             )
@@ -366,6 +396,20 @@ def process_salary_month(
                 issues.append(_issue(employee, deduction_issue))
                 continue
             employee_lines.extend(deduction_lines)
+        if incometax_enabled:
+            from incometax.services import build_monthly_tds_line
+
+            try:
+                tds_line = build_monthly_tds_line(
+                    employee=employee,
+                    salary_month=month,
+                    rounding_rule=rounding_rule,
+                )
+            except ValidationError as exc:
+                issues.append(_issue(employee, '; '.join(exc.messages)))
+                continue
+            if tds_line is not None:
+                employee_lines.append(tds_line)
         if lop_days:
             lop_amount = calculate_loss_of_pay_amount(
                 basic_pay + da_amount,
@@ -412,7 +456,7 @@ def process_salary_month(
             elif basis == LeaveType.HalfPayBasis.BASIC_PLUS_DA:
                 half_pay_base = basic_pay + da_amount
             elif basis == LeaveType.HalfPayBasis.GROSS_CREDITS:
-                half_pay_base = basic_pay + da_amount + manual_credit_total
+                half_pay_base = basic_pay + da_amount + other_credit_total
             else:
                 raise ValidationError('Unknown half-pay salary basis.')
             half_pay_amount = calculate_half_pay_amount(

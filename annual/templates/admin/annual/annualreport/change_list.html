@@ -1,0 +1,47 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+  <p>Only locked salary months are actuals. Remaining running-year months use the latest locked month as an estimate.</p>
+  <form method="get">
+    {{ form.as_p }}
+    <button type="submit" class="default">Show annual grid</button>
+  </form>
+
+  {% if summary %}
+    <p>
+      Tax year: {{ summary.tax_year_start }} to {{ summary.tax_year_end }}.
+      Latest locked month:
+      {% if summary.latest_locked_month %}{{ summary.latest_locked_month|date:"F Y" }}{% else %}None{% endif %}.
+    </p>
+    <p>
+      <a href="{% url 'admin:annual_annualreport_export' %}?employee={{ summary.employee.pk }}&tax_year_start={{ summary.tax_year_start|date:'Y-m-d' }}">Download Excel grid</a>
+    </p>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>Month</th>
+            <th>Actual / estimate</th>
+            {% for column in summary.head_columns %}<th>{{ column.label }}</th>{% endfor %}
+            <th>Gross</th>
+            <th>Deductions</th>
+            <th>Tax deducted</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in summary.rows %}
+            <tr>
+              <td>{{ row.month|date:"F Y" }}</td>
+              <td>{{ row.status }}</td>
+              {% for amount in row.column_values %}<td>{{ amount }}</td>{% endfor %}
+              <td>{{ row.gross }}</td>
+              <td>{{ row.deductions }}</td>
+              <td>{{ row.tax_deducted }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+{% endblock %}

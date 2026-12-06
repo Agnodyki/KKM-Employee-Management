@@ -219,6 +219,7 @@ class SalaryLine(models.Model):
     head_name = models.CharField(max_length=100)
     head_order = models.PositiveSmallIntegerField(default=0)
     amount = models.PositiveBigIntegerField()
+    taxable = models.BooleanField(null=True, blank=True)
     rate_or_percentage = models.DecimalField(
         max_digits=16,
         decimal_places=4,

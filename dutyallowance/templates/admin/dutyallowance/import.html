@@ -1,0 +1,40 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+  <p>
+    Upload an .xlsx workbook with exactly one "Duty Types" sheet.
+    Incomplete rates remain marked To be confirmed and are not used in payroll.
+    Slab bands are entered in the Duty Type admin table after import.
+  </p>
+
+  {% if errors %}
+    <ul class="errorlist">
+      {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+
+  {% if preview_rows %}
+    <h2>Preview ({{ preview_rows|length }} rows)</h2>
+    <table>
+      <thead><tr>{% for header in headers %}<th>{{ header }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for row in preview_rows %}
+          <tr>{% for value in row %}<td>{{ value|default:"" }}</td>{% endfor %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="signed_preview" value="{{ signed_preview }}">
+      <button type="submit" name="confirm" value="1" class="default">Import duty types</button>
+      <a href="..">Cancel</a>
+    </form>
+  {% else %}
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button type="submit" class="default">Validate and preview</button>
+    </form>
+  {% endif %}
+{% endblock %}

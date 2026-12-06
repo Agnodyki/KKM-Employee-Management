@@ -1,0 +1,9 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <p>Choose a tax year to export an all-employees summary. Employees without a declaration or with incomplete salary taxability are clearly marked rather than estimated.</p>
+  <form method="get">
+    {{ form.as_p }}
+    <button type="submit" class="default">Download Excel summary</button>
+  </form>
+{% endblock %}

@@ -6,6 +6,7 @@ from django.urls import path, reverse
 from django.utils import timezone
 
 from core.models import AuditLog, Module
+from core.permissions import can_view_tax_data
 
 from .forms import AmendmentApprovalForm
 from .models import (
@@ -90,12 +91,67 @@ class SalaryMonthAdmin(SalaryAdmin):
         ('Record timestamps', {'fields': ('created_at', 'updated_at')}),
     )
 
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if can_view_tax_data(request.user):
+            return fieldsets
+        return tuple(
+            (
+                title,
+                {
+                    **options,
+                    'fields': tuple(
+                        'processing_issues_summary'
+                        if field == 'processing_issues'
+                        else field
+                        for field in options['fields']
+                    ),
+                },
+            )
+            for title, options in fieldsets
+        )
+
+    @admin.display(description='Processing issues')
+    def processing_issues_summary(self, obj):
+        summary = []
+        for issue in obj.processing_issues:
+            if self._is_tax_issue(issue.get('reason', '')):
+                summary.append({
+                    'reason': (
+                        'Tax calculation needs attention from an Admin or Officer.'
+                    ),
+                })
+            else:
+                summary.append(issue)
+        return summary
+
+    @staticmethod
+    def _is_tax_issue(reason):
+        normalized = reason.casefold()
+        return any(
+            marker in normalized
+            for marker in (
+                'income tax',
+                'tax rule',
+                'tax parameter',
+                'taxable/exempt status',
+                'taxable status',
+                'deduction code',
+                'deduction codes',
+                'nps category',
+            )
+        )
+
     def get_readonly_fields(self, request, obj=None):
         if obj and obj.status == SalaryMonth.Status.LOCKED:
-            return tuple(field.name for field in self.model._meta.fields)
-        if obj and obj.status == SalaryMonth.Status.PROCESSED:
-            return (*super().get_readonly_fields(request, obj), 'month')
-        return super().get_readonly_fields(request, obj)
+            readonly = tuple(field.name for field in self.model._meta.fields)
+        elif obj and obj.status == SalaryMonth.Status.PROCESSED:
+            readonly = (*super().get_readonly_fields(request, obj), 'month')
+        else:
+            readonly = super().get_readonly_fields(request, obj)
+        if not can_view_tax_data(request.user):
+            return (*readonly, 'processing_issues_summary')
+        return readonly
 
     def get_urls(self):
         custom = [
@@ -181,11 +237,19 @@ class SalaryMonthAdmin(SalaryAdmin):
                     messages.SUCCESS if not result['issues'] else messages.WARNING,
                 )
                 for issue in result['issues']:
+                    reason = issue['reason']
+                    if (
+                        not can_view_tax_data(request.user)
+                        and self._is_tax_issue(reason)
+                    ):
+                        reason = (
+                            'Tax calculation needs attention from an Admin or Officer.'
+                        )
                     self.message_user(
                         request,
                         (
                             f'{issue["employee_code"]} ({issue["employee_name"]}): '
-                            f'{issue["reason"]}'
+                            f'{reason}'
                         ),
                         messages.WARNING,
                     )
@@ -275,6 +339,16 @@ class SalaryMonthAdmin(SalaryAdmin):
 
     def _report_view(self, request, object_id, report):
         month = self._month_for_request(request, object_id, change=False)
+        if (
+            not can_view_tax_data(request.user)
+            and SalaryLine.objects.filter(
+                salary_month=month,
+                head_name='Income Tax TDS',
+            ).exists()
+        ):
+            raise PermissionDenied(
+                'Tax-containing salary reports are restricted to Admin and Officer.'
+            )
         try:
             return report(month)
         except ValidationError as exc:
@@ -354,6 +428,7 @@ class SalaryLineAdmin(SalaryAdmin):
         'side',
         'head_name',
         'amount',
+        'taxable',
         'is_manual',
     )
     list_filter = ('salary_month', 'side', 'is_manual')
@@ -364,19 +439,52 @@ class SalaryLineAdmin(SalaryAdmin):
         'side',
         'head_name',
         'amount',
+        'taxable',
         'reason',
     )
 
+    def get_list_display(self, request):
+        list_display = super().get_list_display(request)
+        if not can_view_tax_data(request.user):
+            return tuple(field for field in list_display if field != 'taxable')
+        return list_display
+
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if can_view_tax_data(request.user):
+            return fieldsets
+        return tuple(
+            (
+                title,
+                {
+                    **options,
+                    'fields': tuple(
+                        field
+                        for field in options['fields']
+                        if field != 'taxable'
+                    ),
+                },
+            )
+            for title, options in fieldsets
+        )
+
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related(
+        queryset = super().get_queryset(request).select_related(
             'salary_month',
             'employee',
         )
+        if not can_view_tax_data(request.user):
+            queryset = queryset.exclude(head_name='Income Tax TDS')
+        return queryset
 
     def get_readonly_fields(self, request, obj=None):
         if obj and (not obj.is_manual or obj.salary_month.status == SalaryMonth.Status.LOCKED):
-            return tuple(self.fields)
-        return ()
+            readonly = tuple(self.fields)
+        else:
+            readonly = ()
+        if not can_view_tax_data(request.user):
+            return tuple(field for field in readonly if field != 'taxable')
+        return readonly
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == 'salary_month':

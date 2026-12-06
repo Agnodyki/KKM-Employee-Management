@@ -1,0 +1,101 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <p><strong>Workbook:</strong> {{ record.file_name }} · <strong>Status:</strong> {{ record.get_status_display }}</p>
+  <p><a href="{{ record.file.url }}">Download original workbook</a></p>
+
+  {% if is_invalid %}
+    <h2>Import errors</h2>
+    <ul class="errorlist">
+      {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+    </ul>
+  {% else %}
+    <h2>Rule set details</h2>
+    <table>
+      {% for name, value in payload.rule_set.items %}
+        <tr><th>{{ name }}</th><td>{{ value|default:"—" }}</td></tr>
+      {% endfor %}
+    </table>
+
+    <h2>Sample tax calculation</h2>
+    <p>Illustrative taxable income: ₹{{ sample_income|default:"—" }}; age group: Below 60. This preview uses the uploaded values even if they are still marked “To verify”.</p>
+    {% if sample_error %}
+      <p class="errornote">{{ sample_error }}</p>
+    {% else %}
+      <table>
+        <thead><tr><th>Regime</th><th>Tax by slab</th><th>Rebate</th><th>Marginal relief</th><th>Surcharge</th><th>Cess</th><th>Total tax</th></tr></thead>
+        <tbody>
+          {% for regime, calculation in sample_tax.items %}
+            <tr>
+              <th>{{ regime|title }}</th>
+              <td>{{ calculation.tax_before_rebate|floatformat:2 }}</td>
+              <td>{{ calculation.rebate|floatformat:2 }}</td>
+              <td>{{ calculation.marginal_relief|floatformat:2 }}</td>
+              <td>{{ calculation.surcharge|floatformat:2 }}</td>
+              <td>{{ calculation.cess|floatformat:2 }}</td>
+              <td>{{ calculation.total_tax|floatformat:2 }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+
+    <h2>Comparison with the currently active version</h2>
+    {% if active %}
+      <p>Active: {{ active.name }} v{{ active.version }}. Changed and added values are highlighted.</p>
+    {% else %}
+      <p>No active version exists for this tax year.</p>
+    {% endif %}
+    <h3>Rule set details</h3>
+    <table>
+      <thead><tr><th>Field</th><th>Currently active</th><th>Uploaded value</th></tr></thead>
+      <tbody>
+        {% for item in metadata_differences %}
+          <tr class="{% if item.changed %}warning{% endif %}">
+            <th>{{ item.field }}</th>
+            <td>{% if item.changed %}<strong>{{ item.old|default:"—" }}</strong>{% else %}{{ item.old|default:"—" }}{% endif %}</td>
+            <td>{% if item.changed %}<strong>{{ item.new|default:"—" }}</strong>{% else %}{{ item.new|default:"—" }}{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% for table in tables %}
+      <h3>{{ table.name }}</h3>
+      {% if table.rows %}
+        <table>
+          <thead><tr><th>Key</th><th>Change</th><th>Currently active</th><th>Uploaded value</th></tr></thead>
+          <tbody>
+            {% for row in table.rows %}
+              <tr class="{% if row.kind != 'unchanged' %}warning{% endif %}">
+                <th>{{ row.key }}</th>
+                <td>{{ row.kind }}</td>
+                <td>
+                  {% if row.old %}
+                    {% for field, value in row.old.items %}
+                      <div>{% if field in row.changed_fields %}<strong>{{ field }}: {{ value|default:"—" }}</strong>{% else %}{{ field }}: {{ value|default:"—" }}{% endif %}</div>
+                    {% endfor %}
+                  {% else %}—{% endif %}
+                </td>
+                <td>
+                  {% if row.new %}
+                    {% for field, value in row.new.items %}
+                      <div>{% if field in row.changed_fields %}<strong>{{ field }}: {{ value|default:"—" }}</strong>{% else %}{{ field }}: {{ value|default:"—" }}{% endif %}</div>
+                    {% endfor %}
+                  {% else %}—{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p>No rows.</p>
+      {% endif %}
+    {% endfor %}
+
+    {% if record.activation_error %}<p class="errornote">{{ record.activation_error }}</p>{% endif %}
+    {% if can_activate %}
+      <p><a class="button" href="{% url 'admin:incometax_taxruleimport_activate' record.pk %}">Continue to activation check</a></p>
+    {% endif %}
+  {% endif %}
+  <p><a href="{% url 'admin:incometax_taxruleimport_changelist' %}">Back to imports</a></p>
+{% endblock %}

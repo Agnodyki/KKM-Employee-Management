@@ -56,6 +56,9 @@ INSTALLED_APPS = [
     'deductions',
     'leave',
     'increment',
+    'dutyallowance',
+    'annual',
+    'incometax',
 ]
 
 PASSWORD_HASHERS = [

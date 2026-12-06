@@ -1,0 +1,20 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <p>Upload the tax-rule workbook. Validation errors are recorded with the original file; invalid workbooks do not create tax rules.</p>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit" class="default">Validate and preview</button>
+  </form>
+  {% if errors %}
+    <h2>Validation errors</h2>
+    <ul class="errorlist">
+      {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+  {% if record %}
+    <p><a href="{% url 'admin:incometax_taxruleimport_preview' record.pk %}">View recorded import</a></p>
+  {% endif %}
+  <p><a href="{% url 'admin:incometax_taxruleimport_blank_template' %}">Download blank current template</a></p>
+{% endblock %}

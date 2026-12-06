@@ -1,0 +1,12 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <p>Activate <strong>{{ record.file_name }}</strong> as a new dated version for the tax year in the workbook?</p>
+  <p>Locked salary months keep the rule-set version recorded on their salary lines.</p>
+  {% if record.activation_error %}<p class="errornote">{{ record.activation_error }}</p>{% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <button type="submit" class="default">Activate rule set</button>
+    <a href="{% url 'admin:incometax_taxruleimport_preview' record.pk %}">Cancel</a>
+  </form>
+{% endblock %}

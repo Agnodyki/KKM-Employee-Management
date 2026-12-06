@@ -206,12 +206,26 @@ When the officer enters or updates an employee's pay, the system calculates and 
 
 ## 8. Additional-duty allowance module
 
-Some teachers get an extra allowance for additional duties such as **Principal, Controller of Examinations, Warden**, and possibly Vice Principal, Head of Department, NSS / NCC officer, Bursar and others.
+Some teachers get an extra allowance for additional duties such as **Principal,
+Controller of Examinations, Warden**, Vice Principal, Head of Department, NSS /
+NCC Officer, Bursar and other duties approved by the college.
 
-- Master table `DutyType`: name, allowance (fixed amount or percentage), effective-from, taxable yes/no
-- Table `DutyAssignment`: employee, duty type, from-date, to-date (open-ended allowed), order reference
-- Salary processing adds the allowance for each month where the duty is active, and prorates for part months
-- The amounts must be filled in by the accountant from the applicable orders; this document does not state them
+- Master table `DutyType`: name, calculation type (fixed amount, percentage of
+  basic, or a basic-pay slab), amount or percentage, effective-from, taxable
+  yes/no, order reference, and active flag
+- Table `DutyAssignment`: employee, duty type, from-date, to-date (open-ended
+  allowed), order reference, and remarks. The same employee cannot have
+  overlapping assignments of one duty type.
+- Salary processing adds a separate credit line for every active assignment
+  and prorates the amount by calendar days when the assignment starts or ends
+  during the month. The calculated amount and taxable flag are saved on the
+  salary line.
+- Current and past assignments appear on the employee screen. Admin provides
+  a current-duty-holders report and a validated, previewed Excel import for
+  duty types. Changes are audit logged.
+- The amounts and taxable treatment must be filled in by the accountant from
+  applicable orders. The named initial duty types have no assumed rate or tax
+  treatment and remain marked to be confirmed until configured.
 
 ## 8A. Leave module (Kerala rules, UGC rules and Kalamandalam special rules)
 
@@ -276,7 +290,7 @@ The written special leave rules (statutes, ordinances, Syndicate or Executive Co
 
 ### 9.1 Fiscal-year accumulation (annual module)
 
-For each employee, per **fiscal year (1 April to 31 March)**, add up month by month: gross salary by head (basic, DA, HRA, other), arrears, each deduction head, and tax already deducted. Show a month-wise grid for the whole year and allow export. For the **running year**, show actuals so far plus an estimate for the remaining months (projected from the current month), which tax planning needs.
+For each employee, per **fiscal year (1 April to 31 March)**, add up locked salary months month by month: gross salary by head (basic, DA, HRA, other allowances, duty allowances, and arrears), each deduction head, tax already deducted, and the taxable/exempt status recorded on each salary line. Show a month-wise grid for the whole year and allow export. For the **running year**, show locked actuals separately from an estimate for the remaining months, projected from the latest locked month and clearly labelled as an estimate.
 
 ### 9.2 Income tax calculation (incometax module)
 
@@ -286,19 +300,11 @@ Per employee per year:
 - Add other income declared by the employee (interest, etc.) if the college wants this
 - **Regime choice per employee: new or old.** The system computes both and shows the saving of each
 - Old regime deductions: Section 80C (PF/GPF, LIC, others), 80CCD(1) and 80CCD(1B), 80D, housing loan interest, HRA exemption where applicable. New regime allows far fewer deductions (employer NPS contribution under 80CCD(2) is the key one)
-- Rebate under section 87A, surcharge where applicable, and 4% health and education cess
+- Rebate under section 87A, marginal relief, surcharge where applicable, and cess at the rate in the verified rule set
 - **Monthly TDS**: (estimated annual tax minus tax already deducted) divided by the remaining months, recalculated every month, feeding the debit side of the payslip
 - Outputs: yearly tax statement, **Form 130 style summary (Form 16 for years up to FY 2025-26)**, and tax figures ready for filing the return. The official Form 130 (earlier Form 16) and the quarterly TDS return (Form 138, earlier 24Q) are normally generated from the tax department's utility, so this module should produce the numbers in the layout those forms need, not replace them
 
-**Tax facts found online for FY 2026-27:**
-
-- The slab rates were **unchanged in Budget 2026**; the new regime is the default
-- New regime: standard deduction **75,000**; no tax up to a taxable income of **12 lakh** because of the section 87A rebate (maximum 60,000), so a salaried person with gross salary up to 12.75 lakh pays no tax
-- Old regime: basic exemption 2.5 lakh; slabs 5% (2.5 to 5 lakh), 20% (5 to 10 lakh), 30% above 10 lakh; standard deduction 50,000
-- New regime slabs (as commonly published, to be confirmed against the Finance Act): nil to 4 lakh, 5% (4 to 8), 10% (8 to 12), 15% (12 to 16), 20% (16 to 20), 25% (20 to 24), 30% above 24 lakh
-- The **Income-tax Act, 2025** came into force on 1 April 2026 and uses the term "tax year"; the 1961 Act still applies to income up to 31 March 2026. Form numbers and section numbers differ, so keep section references in a configurable table
-
-Store slabs, rebate limits, standard deduction and cess as **TaxRule rows per financial year** so next year's Budget does not need a code change.
+Do not treat rates, thresholds, rebate limits, deductions, or cess values in the supplied workbook as confirmed law. They are template data for officer review only; the rule rows start as **To verify**. Store all such values in **TaxRule rows per tax year**, require officer verification before activation by default, and never add tax rates or limits as code defaults.
 
 ### 9.3 Income tax statement for filing (earnings, deductions, tax)
 
@@ -310,26 +316,17 @@ Contents:
 2. **Month-wise earnings**: for each month April to March, basic pay, DA, HRA and other allowances, additional-duty allowances, arrears, gross; with annual totals
 3. **Salary income**: gross salary, allowances exempt by law, standard deduction, income chargeable under the head Salary, and other income declared by the employee
 4. **Deductions**: the monthly deductions totalled for the year, head by head (PF/GPF, NPS employee contribution, GPAIS, LIC and insurance, loan repayments, others), then the deductions allowed for tax in the chosen regime, using the employee's declaration (Form 124, earlier Form 12BB)
-5. **Tax computation**: taxable income, tax by slab, rebate, surcharge if any, 4% cess, total tax. **Both regimes are shown side by side** with the difference, so the employee can see which is better
+5. **Tax computation**: taxable income, tax by slab, rebate, marginal relief, surcharge if any, cess at the verified rule-set rate, and total tax. **Both regimes are shown side by side** with the difference, so the employee can see which is better
 6. **Tax deducted**: month-wise TDS, total deducted, balance payable or refund due
 7. **Summary box** in the layout of the tax department's salary certificate, so figures can be copied into the return
 
-**Current rules, and how the software keeps up.** The program cannot assume the tax law stays the same: slabs, rebate, standard deduction, allowed deductions and form names are stored in the TaxRule tables per tax year (section 1A). Every statement prints "rules as on \<date>, source \<order or Finance Act>". Because the software runs on a local network, it will not fetch the law by itself; instead the Admin screen shows each year's rule set, its **verified-on date** and a reminder to review it every April after the Budget and whenever the tax department issues a change.
+**Current rules, and how the software keeps up.** Slabs, rebate, standard deduction, allowed deductions, cess, and form names are stored in the TaxRule tables per tax year (section 1A). Every statement prints the rule-set name, source, and verified-on date. Because the software runs on a local network, it will not fetch or certify tax law; the Admin screen shows each year's rule set and its verification details.
 
-**What was found online about the current rules (as of 5 December 2026):**
-
-- The **Income-tax Act, 2025** applies from 1 April 2026. Income is reported by **tax year** (the 12 months from 1 April), not previous year and assessment year
-- **Form 130 replaces Form 16** as the employer's salary TDS certificate for Tax Year 2026-27. The first Form 130 is due by 15 June 2027. For FY 2025-26, employers issued Form 16 by June 2026
-- **Form 124 replaces Form 12BB** (the employee's declaration of deductions, HRA and home loan interest to the employer)
-- The quarterly salary TDS return is **Form 138** (earlier Form 24Q), and the employee's annual tax statement is **Form 168** (earlier Form 26AS)
-- TDS on salary falls under **section 392** of the new Act
-- The new regime has a standard deduction of 75,000 and no tax up to a taxable income of 12 lakh through the rebate; the slabs are as listed in section 9.2
-
-The software prepares the figures in these layouts. The official Form 130 and the TDS return must still be generated and filed through the tax department's systems (TRACES and the e-filing utility), because only those are valid. Confirm section numbers and form numbers on the tax department's site before each year starts.
+Do not treat rates, thresholds, rebate limits, or cess values in the supplied workbook as confirmed law. They are template data for officer review only; rule rows start as **To verify**. No tax rate or threshold is hard-coded into the application. The official tax certificate and TDS return must still be generated and filed through the applicable tax-department systems; confirm the current form and section names before use.
 
 ### 9.4 Tax rules import (Excel template)
 
-Tax rules are updated by importing one Excel file per tax year. A ready-made template, **Tax\_Rules\_Template\_TY2026-27.xlsx**, is supplied with this blueprint, pre-filled with the Tax Year 2026-27 rules and instructions on its first sheet. The developer must build the import screen to read exactly this file.
+Tax rules are updated by importing one Excel file per tax year. The supplied **Tax\_Rules\_Template\_TY2026-27.xlsx** contains example rule values for officer review and instructions on its first sheet; it is not a statement that those values are verified law. The importer reads this file exactly.
 
 **Sheets the importer reads** (names and the column headings in row 1 must match exactly; data starts in row 2):
 
@@ -346,13 +343,13 @@ Tax rules are updated by importing one Excel file per tax year. A ready-made tem
 
 1. Admin chooses the .xlsx file
 2. The program **validates** it: all sheets and headings present; numbers are numbers; dates are valid; rates between 0 and 100%; slabs start at 0, have no gaps or overlaps, and only the last slab has an empty To; Age group values are from the allowed list; no duplicate Code. Any error is shown with the sheet name and row number, and nothing is imported
-3. A **preview** shows the new rule set beside the one currently active, with every changed value highlighted, and a sample employee's tax under both
+3. A **preview** shows the new rule set beside the one currently active, with every changed value highlighted, and an illustrative sample tax under both regimes using the uploaded values
 4. If any row has Status "To verify", the screen shows a warning. A setting (default ON) **refuses activation** while any row is not "Verified", and requires Verified on and Verified by in the Rule Set sheet
 5. Admin presses **Activate**. The rule set becomes a new dated version (TaxRule rows for that tax year). Months already locked keep the rules they used
-6. The import is written to the **audit log** (user, time, file name, and a copy of the file is stored)
+6. Every import attempt is written to the **audit log** (user, time, file name, validation result, and a retained copy of the file)
 7. **Rollback**: the previous version can be re-activated with one click
 
-The program never fetches tax rules by itself. A person prepares and verifies the file, then imports it. Every statement prints the rule set name, source and verified-on date (section 9.3).
+The program never fetches tax rules by itself. A person prepares and verifies the file, then imports it. A blank current template is downloadable from Admin. Every statement prints the rule-set name, source, and verified-on date (section 9.3). If HRA calculation inputs are not in the supplied rules, the employee's declared claim and rent details must be reviewed by the officer; the program must not invent city or formula inputs.
 
 **The same method can be used for other master data**: DA rates, pay matrix, allowances, deduction types and leave rules, each with its own template sheet and the same validate, preview, activate and rollback steps. Build the tax import first, then reuse the import engine.
 
