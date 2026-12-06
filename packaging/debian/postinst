@@ -47,7 +47,7 @@ EOF
             deb-systemd-helper enable kkm-salary-backup.timer
         fi
         if command -v deb-systemd-invoke >/dev/null 2>&1; then
-            deb-systemd-invoke daemon-reload
+            systemctl daemon-reload
             deb-systemd-invoke start kkm-salary.service
             deb-systemd-invoke start kkm-salary-backup.timer
         fi

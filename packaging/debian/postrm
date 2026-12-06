@@ -17,7 +17,7 @@ case "${1:-}" in
 esac
 
 if command -v deb-systemd-invoke >/dev/null 2>&1; then
-    deb-systemd-invoke daemon-reload
+    systemctl daemon-reload
 fi
 
 exit 0
