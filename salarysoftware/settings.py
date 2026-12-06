@@ -246,8 +246,8 @@ LANGUAGE_CODE = 'en-us'
 
 # Use the Indian date order throughout forms and the admin date calendar.
 # Keep ISO input as a compatibility fallback for existing bookmarks/API-style
-# form submissions, but display and prefer day/month/year to users.
-DATE_INPUT_FORMATS = ['%d/%m/%Y', '%Y-%m-%d']
+# form submissions; the locale format module supplies the display/parser order.
+FORMAT_MODULE_PATH = ['salarysoftware.formats']
 
 TIME_ZONE = 'UTC'
 

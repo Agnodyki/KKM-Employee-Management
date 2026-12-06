@@ -200,3 +200,13 @@ def test_employee_form_hides_disabled_options_but_keeps_existing_selection(emplo
         change_request,
     )
     assert salutation.pk in change_field.queryset.values_list('pk', flat=True)
+
+
+@pytest.mark.django_db
+def test_employee_admin_accepts_day_first_dates(employee_lists):
+    model_admin = EmployeeAdmin(Employee, admin.site)
+    request = RequestFactory().get('/admin/employee/employee/add/')
+    request.user = get_user_model().objects.create_user(username='date-admin')
+    form = model_admin.get_form(request)()
+
+    assert form.fields['date_of_birth'].clean('16/11/1979') == date(1979, 11, 16)
