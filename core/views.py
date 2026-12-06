@@ -11,7 +11,8 @@ from salarysoftware import __version__
 
 
 VERSION_HISTORY = (
-    ('0.1.12', 'Current release', 'Shared date handling, reporting templates, admin navigation, roles, and employee grouping improvements.'),
+    ('0.1.13', 'Current release', 'Configurable Kerala HRA defaults, station-class calculation, and pay designation and level selection during employee setup.'),
+    ('0.1.12', 'Previous release', 'Shared date handling, reporting templates, admin navigation, roles, and employee grouping improvements.'),
     ('0.1.11', 'Previous release', 'Salary administration, leave, payroll, tax, increment, and reporting modules.'),
     ('0.1.0', 'Initial release', 'Core employee and salary administration workflow.'),
 )

@@ -95,6 +95,12 @@ class RetirementAgeRule(models.Model):
 
 
 class Employee(models.Model):
+    class HRAClass(models.TextChoices):
+        A = 'A', 'Class A - Corporation'
+        B = 'B', 'Class B - District-headquarters municipality'
+        C = 'C', 'Class C - Other municipality'
+        D = 'D', 'Class D - Panchayat'
+
     employee_code = models.CharField(max_length=40, unique=True)
     is_demo = models.BooleanField(default=False, editable=False)
     pen = models.CharField(max_length=40, blank=True)
@@ -147,6 +153,12 @@ class Employee(models.Model):
         on_delete=models.PROTECT,
         related_name='employees_by_status',
         limit_choices_to={'kind': EmployeeOption.Kind.STATUS},
+    )
+    hra_class = models.CharField(
+        max_length=1,
+        choices=HRAClass.choices,
+        default=HRAClass.D,
+        help_text='Kerala HRA station class used for the monthly percentage and limits.',
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

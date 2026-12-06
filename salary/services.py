@@ -90,6 +90,31 @@ def _salary_month_bounds(month):
     return start, date(start.year, start.month, last_day), last_day
 
 
+def calculate_hra_amount(employee, scheme, basic_pay, salary_month):
+    """Calculate Kerala HRA from the configured station class rule."""
+    from payscale.models import AllowanceType
+
+    rule = (
+        AllowanceType.objects.filter(
+            name__iexact='House Rent Allowance',
+            applicable_category=employee.category.code,
+            hra_class=employee.hra_class,
+            effective_from__lte=salary_month,
+        )
+        .filter(Q(scheme='') | Q(scheme=scheme))
+        .order_by('-effective_from', '-pk')
+        .first()
+    )
+    if rule is None or rule.rate is None:
+        return None, None
+    amount = Decimal(basic_pay) * rule.rate / Decimal('100')
+    if rule.minimum_amount is not None:
+        amount = max(amount, rule.minimum_amount)
+    if rule.maximum_amount is not None:
+        amount = min(amount, rule.maximum_amount)
+    return amount, rule
+
+
 def _active_assignment(employee_id, month_start):
     return list(
         EmployeePayAssignment.objects.filter(
@@ -270,6 +295,16 @@ def process_salary_month(
             issues.append(_issue(employee, f'No DA rate is available for {scheme_name}.'))
             continue
 
+        hra_amount, hra_rule = calculate_hra_amount(
+            employee, scheme, cell.basic_pay, month_start,
+        )
+        if hra_rule is None:
+            issues.append(_issue(
+                employee,
+                'No HRA rule is available for the employee station class.',
+            ))
+            continue
+
         duty_lines = []
         if duty_allowance_enabled:
             from dutyallowance.services import build_employee_duty_allowance_lines
@@ -307,7 +342,7 @@ def process_salary_month(
                 ).aggregate(total=Sum('amount'))['total']
                 or 0
             )
-        other_credit_total = manual_credit_total + sum(
+        other_credit_total = manual_credit_total + hra_amount + sum(
             line.amount for line in duty_lines
         )
         if leave_enabled:
@@ -376,6 +411,24 @@ def process_salary_month(
                     'scheme': scheme,
                     'salary_month': month_start.isoformat(),
                     'rounding_rule': rounding_rule,
+                },
+            ),
+            SalaryLine(
+                employee=employee,
+                salary_month=month,
+                side=SalaryLine.Side.CREDIT,
+                head_name='HRA',
+                amount=round_to_rupee(hra_amount, rounding_rule),
+                head_order=2,
+                taxable=hra_rule.taxable,
+                rate_or_percentage=hra_rule.rate,
+                rate_label='Kerala HRA percentage of basic pay',
+                calculation_snapshot={
+                    'hra_class': employee.hra_class,
+                    'rate': str(hra_rule.rate),
+                    'minimum_amount': str(hra_rule.minimum_amount) if hra_rule.minimum_amount is not None else None,
+                    'maximum_amount': str(hra_rule.maximum_amount) if hra_rule.maximum_amount is not None else None,
+                    'order_reference': hra_rule.order_reference,
                 },
             ),
         ]

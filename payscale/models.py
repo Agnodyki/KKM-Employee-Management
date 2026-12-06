@@ -16,6 +16,13 @@ class EmployeeCategory(models.TextChoices):
     MINISTERIAL = 'ministerial', 'Ministerial'
 
 
+class HRAClass(models.TextChoices):
+    A = 'A', 'Class A - Corporation'
+    B = 'B', 'Class B - District-headquarters municipality'
+    C = 'C', 'Class C - Other municipality'
+    D = 'D', 'Class D - Panchayat'
+
+
 class PayScaleVersion(models.Model):
     name = models.CharField(max_length=120, unique=True)
     scheme = models.CharField(max_length=30, choices=PayScheme.choices)
@@ -163,6 +170,18 @@ class AllowanceType(models.Model):
         SLAB = 'slab', 'Slab'
 
     name = models.CharField(max_length=120)
+    scheme = models.CharField(
+        max_length=30,
+        choices=PayScheme.choices,
+        blank=True,
+        help_text='Leave empty when the approved rule applies to both pay schemes.',
+    )
+    hra_class = models.CharField(
+        max_length=1,
+        choices=HRAClass.choices,
+        blank=True,
+        help_text='Set this for station-class HRA rules; leave empty for other allowances.',
+    )
     calculation_type = models.CharField(
         max_length=20,
         choices=CalculationType.choices,
@@ -173,6 +192,12 @@ class AllowanceType(models.Model):
         null=True,
         blank=True,
         help_text='Leave empty for slab-based allowances.',
+    )
+    minimum_amount = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True,
+    )
+    maximum_amount = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True,
     )
     slab_rates = models.JSONField(
         default=list,
@@ -205,6 +230,12 @@ class AllowanceType(models.Model):
             errors['rate'] = 'Enter a rate for fixed or percentage allowances.'
         if self.rate is not None and self.rate < Decimal('0'):
             errors['rate'] = 'Allowance rate cannot be negative.'
+        if (
+            self.minimum_amount is not None
+            and self.maximum_amount is not None
+            and self.maximum_amount < self.minimum_amount
+        ):
+            errors['maximum_amount'] = 'Maximum amount cannot be below minimum amount.'
         if errors:
             raise ValidationError(errors)
 
