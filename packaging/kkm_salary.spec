@@ -43,6 +43,8 @@ datas = [
     if Path(data[0]).suffix not in {'.env', '.sqlite3', '.db'}
 ]
 datas.append((str(PROJECT_ROOT / 'build' / 'staticfiles'), 'staticfiles'))
+if (PROJECT_ROOT / 'templates').is_dir():
+    datas.append((str(PROJECT_ROOT / 'templates'), 'templates'))
 
 hiddenimports = []
 for package in PACKAGES:

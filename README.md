@@ -1,6 +1,6 @@
 # Kerala Kalamandalam Employee and Salary Management
 
-Version: 0.1.9
+Version: 0.1.11
 
 Python/Django application for Kerala Kalamandalam employee and salary management.
 
