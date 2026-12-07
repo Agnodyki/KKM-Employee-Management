@@ -1,6 +1,7 @@
 from django.contrib import admin, messages
 from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Q
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import path, reverse
@@ -16,6 +17,7 @@ from .models import (
     PayLevel,
     PayMatrix,
     PayScaleVersion,
+    format_percentage,
 )
 from .services import save_matrix_rows, validate_matrix_workbook
 
@@ -182,13 +184,31 @@ class PayMatrixAdmin(AppendOnlyRuleAdmin):
 class DesignationAdmin(AppendOnlyRuleAdmin):
     list_display = (
         'name',
+        'is_active',
         'category',
         'pay_level',
         'effective_from',
         'order_reference',
     )
-    list_filter = ('category', 'pay_level__scale_version')
+    list_filter = ('is_active', 'category', 'pay_level__scale_version')
     search_fields = ('name', 'pay_level__level_code')
+
+    actions = ('deactivate_designations', 'reactivate_designations')
+
+    def get_readonly_fields(self, request, obj=None):
+        if obj:
+            return ('category', 'pay_level', 'effective_from', 'order_reference')
+        return ()
+
+    @admin.action(description='Deactivate selected designations')
+    def deactivate_designations(self, request, queryset):
+        updated = queryset.update(is_active=False)
+        self.message_user(request, f'{updated} designation(s) deactivated.')
+
+    @admin.action(description='Reactivate selected designations')
+    def reactivate_designations(self, request, queryset):
+        updated = queryset.update(is_active=True)
+        self.message_user(request, f'{updated} designation(s) reactivated.')
 
     def has_delete_permission(self, request, obj=None):
         return False
@@ -211,6 +231,17 @@ class EmployeePayAssignmentAdmin(AuditedAdmin):
         'effective_from',
     )
     search_fields = ('employee__employee_code', 'employee__name', 'order_reference')
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == 'designation':
+            object_id = request.resolver_match.kwargs.get('object_id')
+            active_or_current = Q(is_active=True)
+            if object_id:
+                current = self.model.objects.filter(pk=object_id).values('designation_id').first()
+                if current and current['designation_id']:
+                    active_or_current |= Q(pk=current['designation_id'])
+            kwargs['queryset'] = Designation.objects.filter(active_or_current)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related(
@@ -255,13 +286,17 @@ class EmployeePayAssignmentAdmin(AuditedAdmin):
 class DARateAdmin(AppendOnlyRuleAdmin):
     list_display = (
         'scheme',
-        'percentage',
+        'percentage_display',
         'effective_from',
         'payable_from',
         'order_reference',
     )
     list_filter = ('scheme', 'payable_from')
     search_fields = ('order_reference', 'notes')
+
+    @admin.display(description='DA percentage', ordering='percentage')
+    def percentage_display(self, obj):
+        return format_percentage(obj.percentage)
 
 
 @admin.register(AllowanceType)

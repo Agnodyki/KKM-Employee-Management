@@ -6,6 +6,11 @@ from django.core.exceptions import ValidationError
 from django.db import models
 
 
+def format_percentage(value):
+    """Format a stored percentage without database padding zeros."""
+    return f'{Decimal(value).normalize():f}%'
+
+
 class PayScheme(models.TextChoices):
     UGC_TEACHING = 'ugc_teaching', 'UGC teaching'
     KERALA_STATE = 'kerala_state', 'Kerala State'
@@ -91,6 +96,10 @@ class PayMatrix(models.Model):
 
 class Designation(models.Model):
     name = models.CharField(max_length=160)
+    is_active = models.BooleanField(
+        default=True,
+        help_text='Inactive designations are hidden from new staff selections.',
+    )
     category = models.CharField(
         max_length=20,
         choices=EmployeeCategory.choices,
@@ -150,7 +159,10 @@ class DARate(models.Model):
         ordering = ('scheme', '-payable_from', '-effective_from', '-pk')
 
     def __str__(self):
-        return f'{self.get_scheme_display()} DA {self.percentage}% from {self.payable_from:%Y-%m}'
+        return (
+            f'{self.get_scheme_display()} DA '
+            f'{format_percentage(self.percentage)} from {self.payable_from:%Y-%m}'
+        )
 
     def clean(self):
         super().clean()

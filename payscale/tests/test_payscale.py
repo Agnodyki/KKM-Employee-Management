@@ -21,6 +21,7 @@ from payscale.models import (
     PayMatrix,
     PayScaleVersion,
     PayScheme,
+    format_percentage,
     get_da_percentage,
 )
 from payscale.services import save_matrix_rows, validate_matrix_workbook
@@ -80,6 +81,14 @@ def test_only_requested_ugc_entry_cells_are_seeded():
 @pytest.mark.django_db
 def test_da_lookup_returns_none_before_any_rate_exists():
     assert get_da_percentage(PayScheme.UGC_TEACHING, date(2015, 12, 1)) is None
+
+
+@pytest.mark.parametrize(
+    ('value', 'expected'),
+    [(Decimal('37.0000'), '37%'), (Decimal('37.5000'), '37.5%')],
+)
+def test_percentage_display_removes_padding_zeros(value, expected):
+    assert format_percentage(value) == expected
 
 
 @pytest.mark.django_db

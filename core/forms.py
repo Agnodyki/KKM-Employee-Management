@@ -44,7 +44,9 @@ class UserCreationProfileForm(UserCreationForm):
     )
     designation = forms.ModelChoiceField(
         label='Designation',
-        queryset=Designation.objects.select_related('pay_level__scale_version').all(),
+        queryset=Designation.objects.filter(is_active=True).select_related(
+            'pay_level__scale_version'
+        ),
         empty_label='Select a designation',
         help_text='Examples include Assistant Professor and Associate Professor.',
     )

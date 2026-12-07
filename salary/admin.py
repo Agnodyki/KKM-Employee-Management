@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from core.models import AuditLog, Module
 from core.permissions import can_view_tax_data
-from payscale.models import DARate, PayScheme
+from payscale.models import DARate, PayScheme, format_percentage
 
 from .forms import AmendmentApprovalForm, SalaryTemplateConfigurationForm
 from .models import (
@@ -144,7 +144,10 @@ class SalaryMonthAdmin(SalaryAdmin):
             ).order_by('-payable_from', '-effective_from', '-pk').first()
             label = labels.get(scheme, scheme)
             if rate:
-                rows.append(f'{label}: {rate.percentage}% ({rate.order_reference})')
+                rows.append(
+                    f'{label}: {format_percentage(rate.percentage)} '
+                    f'({rate.order_reference})'
+                )
             else:
                 rows.append(f'{label}: not configured')
         return ' | '.join(rows)
