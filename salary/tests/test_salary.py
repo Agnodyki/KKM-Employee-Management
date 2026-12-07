@@ -207,6 +207,7 @@ def test_processing_calculates_gross_net_and_preserves_manual_lines(salary_conte
 def test_missing_da_skips_employee_and_reports_reason(salary_context):
     employee = create_test_employee(salary_context)
     month = create_salary_month()
+    DARate.objects.all().delete()
 
     result = process_salary_month(month, salary_context['actor'])
 

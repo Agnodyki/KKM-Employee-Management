@@ -16,11 +16,11 @@
   <div class="module">
     <h2>Available report templates</h2>
     <ul>
-      <li><strong>Monthly salary slip</strong> - employee-wise payslips using the selected A5 two-up or A4 one-up layout.</li>
+      <li><strong>Monthly salary slip</strong> - employee-wise payslips using the selected A5 two-up or A4 one-up layout. <a href="{% url 'admin:salary_salaryconfiguration_sample_salary_slip' %}">Print sample salary slip PDF</a></li>
       <li><strong>Monthwise salary details</strong> - annual employee salary grid with monthly actual/estimate details and Excel export.</li>
-      <li><strong>Consolidated annual salary</strong> - grouped yearly salary summary for all employees with PDF export.</li>
+      <li><strong>Consolidated annual salary</strong> - grouped yearly salary summary for all employees with PDF export. <a href="{% url 'admin:salary_salaryconfiguration_sample_consolidated_annual' %}">Print sample consolidated statement PDF</a></li>
       <li><strong>Pay bill and bank transfer reports</strong> - monthly payroll summaries and bank-transfer export.</li>
     </ul>
-    <p>Use the <strong>Annual salary reports</strong> menu for monthwise and consolidated annual reports. Use a processed salary month for monthly salary-slip and pay-bill downloads.</p>
+    <p>Use the <strong>Annual salary reports</strong> menu for monthwise and consolidated annual reports. Use a processed salary month for monthly salary-slip and pay-bill downloads. The sample PDFs above are layout previews with fictional data.</p>
   </div>
 {% endblock %}

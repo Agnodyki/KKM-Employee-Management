@@ -281,6 +281,99 @@ def payslips_pdf(month):
     )
 
 
+def sample_payslip_pdf():
+    """Return a printable sample salary slip using the current branding."""
+    configuration = _configuration()
+    buffer = BytesIO()
+    page_size = A4 if configuration.payslip_layout == SalaryConfiguration.PayslipLayout.A4_ONE_UP else landscape(A4)
+    page_width, page_height = page_size
+    panel_width = page_width if configuration.payslip_layout == SalaryConfiguration.PayslipLayout.A4_ONE_UP else page_width / 2
+    pdf = canvas.Canvas(buffer, pagesize=page_size)
+
+    def draw_sample(offset_x, width):
+        margin = 20
+        y = page_height - 24
+        text_x = offset_x + margin + 36
+        header_width = width - (text_x - offset_x) - margin
+        logo_path = (
+            configuration.logo.path
+            if configuration.logo
+            else settings.BASE_DIR / 'static/admin/images/kalamandalam-logo.png'
+        )
+        try:
+            pdf.drawImage(ImageReader(logo_path), offset_x + margin, y - 30, width=30, height=30, preserveAspectRatio=True, mask='auto')
+        except (OSError, ValueError):
+            pass
+        pdf.setFont('Helvetica-Bold', 13)
+        for line in simpleSplit(configuration.institution_name, 'Helvetica-Bold', 13, header_width):
+            pdf.drawCentredString(text_x + header_width / 2, y, line)
+            y -= 15
+        if configuration.institution_address:
+            pdf.setFont('Helvetica', 7)
+            for line in simpleSplit(configuration.institution_address.replace('\n', ', '), 'Helvetica', 7, header_width):
+                pdf.drawCentredString(text_x + header_width / 2, y, line)
+                y -= 9
+        y -= 2
+        pdf.setFont('Helvetica-Bold', 11)
+        pdf.drawCentredString(offset_x + width / 2, y, configuration.salary_slip_title)
+        y -= 16
+        pdf.setFont('Helvetica', 9)
+        pdf.drawCentredString(offset_x + width / 2, y, 'December 2026')
+        y -= 23
+        pdf.setFont('Helvetica', 8)
+        details = [
+            'Employee: Sample Employee',
+            'Employee code: SAMPLE-001',
+            'Designation: Assistant Professor',
+            'Pay level: 10  Cell: 1',
+            'Bank: Sample Bank  Account: XXXX-1234',
+        ]
+        for detail in details:
+            pdf.drawString(offset_x + margin, y, detail)
+            y -= 10
+        y -= 9
+        column_gap = 14
+        column_width = (width - 2 * margin - column_gap) / 2
+        left_x = offset_x + margin
+        right_x = offset_x + margin + column_width + column_gap
+        pdf.setFont('Helvetica-Bold', 9)
+        pdf.drawString(left_x, y, 'CREDITS')
+        pdf.drawString(right_x, y, 'DEBITS')
+        y -= 14
+        pdf.line(left_x, y, left_x + column_width, y)
+        pdf.line(right_x, y, right_x + column_width, y)
+        y -= 13
+        pdf.setFont('Helvetica', 8)
+        for label, amount in (('Basic Pay', '60,000'), ('Dearness Allowance', '24,000'), ('House Rent Allowance', '7,200')):
+            pdf.drawString(left_x, y, label)
+            pdf.drawRightString(left_x + column_width, y, amount)
+            y -= 13
+        for label, amount in (('NPS Contribution', '6,000'), ('Income Tax', '5,000')):
+            pdf.drawString(right_x, y + 26, label)
+            pdf.drawRightString(right_x + column_width, y + 26, amount)
+            y -= 13
+        pdf.line(left_x, y + 15, left_x + column_width, y + 15)
+        pdf.line(right_x, y + 15, right_x + column_width, y + 15)
+        pdf.setFont('Helvetica-Bold', 8)
+        pdf.drawString(left_x, y, 'Total credits')
+        pdf.drawRightString(left_x + column_width, y, '91,200')
+        pdf.drawString(right_x, y, 'Total deductions')
+        pdf.drawRightString(right_x + column_width, y, '11,000')
+        y -= 24
+        pdf.setFont('Helvetica-Bold', 10)
+        pdf.drawString(left_x, y, 'NET SALARY: 80,200')
+        if configuration.report_footer:
+            pdf.setFont('Helvetica', 6)
+            pdf.drawCentredString(offset_x + width / 2, 10, configuration.report_footer)
+
+    draw_sample(0, panel_width)
+    if configuration.payslip_layout == SalaryConfiguration.PayslipLayout.A5_TWO_UP:
+        draw_sample(panel_width, panel_width)
+    pdf.showPage()
+    pdf.save()
+    return _response(buffer.getvalue(), 'application/pdf', 'sample-salary-slip.pdf')
+
+
 def _pay_bill_rows(month):
     _require_processed(month)
     rows = []

@@ -37,7 +37,7 @@ class CASRuleImportForm(forms.Form):
 
 class IncrementMonthForm(forms.Form):
     month = forms.DateField(
-        input_formats=('%d/%m/%Y', '%Y-%m-%d'),
+        input_formats=('%d/%m/%Y',),
         help_text='Enter the first day of the month, for example 01/07/2026.',
         widget=forms.DateInput(
             format='%d/%m/%Y',
@@ -58,7 +58,7 @@ class CASPromotionForm(forms.Form):
     pay_level = forms.ModelChoiceField(queryset=None)
     pay_matrix = forms.ModelChoiceField(queryset=None)
     effective_date = forms.DateField(
-        input_formats=('%d/%m/%Y', '%Y-%m-%d'),
+        input_formats=('%d/%m/%Y',),
         widget=forms.DateInput(format='%d/%m/%Y', attrs={'class': 'kkm-date-input', 'placeholder': 'DD/MM/YYYY', 'inputmode': 'numeric'}),
     )
     qualification_category = forms.ChoiceField(choices=())
@@ -87,7 +87,7 @@ class AdvanceIncrementForm(forms.Form):
     employee = forms.ModelChoiceField(queryset=None)
     qualification_category = forms.ChoiceField(choices=())
     effective_date = forms.DateField(
-        input_formats=('%d/%m/%Y', '%Y-%m-%d'),
+        input_formats=('%d/%m/%Y',),
         widget=forms.DateInput(format='%d/%m/%Y', attrs={'class': 'kkm-date-input', 'placeholder': 'DD/MM/YYYY', 'inputmode': 'numeric'}),
     )
 

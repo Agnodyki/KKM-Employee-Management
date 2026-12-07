@@ -72,17 +72,19 @@ def test_only_requested_ugc_entry_cells_are_seeded():
         and cell.verification_status == PayMatrix.VerificationStatus.TO_VERIFY
         for cell in cells
     )
-    assert DARate.objects.count() == 0
+    assert DARate.objects.filter(scheme=PayScheme.KERALA_STATE).count() == 11
+    assert DARate.objects.filter(scheme=PayScheme.UGC_TEACHING).count() == 18
     assert AllowanceType.objects.filter(name='House Rent Allowance').count() == 8
 
 
 @pytest.mark.django_db
 def test_da_lookup_returns_none_before_any_rate_exists():
-    assert get_da_percentage(PayScheme.UGC_TEACHING, date(2025, 1, 1)) is None
+    assert get_da_percentage(PayScheme.UGC_TEACHING, date(2015, 12, 1)) is None
 
 
 @pytest.mark.django_db
 def test_da_lookup_uses_scheme_and_payable_salary_month():
+    DARate.objects.all().delete()
     DARate.objects.create(
         scheme=PayScheme.UGC_TEACHING,
         percentage=Decimal('0.0'),
@@ -106,6 +108,7 @@ def test_da_lookup_uses_scheme_and_payable_salary_month():
 @pytest.mark.django_db
 def test_da_lookup_uses_latest_payable_rate(version_and_level):
     _version, _level = version_and_level
+    DARate.objects.all().delete()
     DARate.objects.create(
         scheme=PayScheme.UGC_TEACHING,
         percentage=Decimal('0.0'),

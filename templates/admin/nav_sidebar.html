@@ -1,0 +1,22 @@
+{% load i18n %}
+<button class="sticky toggle-nav-sidebar" id="toggle-nav-sidebar" aria-label="{% translate 'Toggle navigation' %}"></button>
+<nav class="sticky" id="nav-sidebar" aria-label="{% translate 'Sidebar' %}">
+  <input type="search" id="nav-filter"
+         placeholder="{% translate 'Start typing to filter…' %}"
+         aria-label="{% translate 'Filter navigation items' %}">
+  {% include 'admin/app_list.html' with app_list=available_apps show_changelinks=False %}
+  {% if perms.salary.change_salaryconfiguration or user.is_superuser %}
+    <div class="app-reports module">
+      <table>
+        <caption><span class="section">Reports</span></caption>
+        <tbody>
+          <tr class="model-report-templates">
+            <th scope="row">
+              <a href="{% url 'admin:salary_salaryconfiguration_templates' %}">Report templates</a>
+            </th>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</nav>

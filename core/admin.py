@@ -1,4 +1,6 @@
 from django.contrib import admin, messages
+from django.contrib.auth import get_user_model
+from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import HttpResponseNotAllowed
 from django.shortcuts import redirect
@@ -6,9 +8,46 @@ from django.urls import path, reverse
 from django.utils import timezone
 
 from .backups import DatabaseBackupError, create_database_backup
+from .forms import UserCreationProfileForm
 from .permissions import can_view_tax_data
 from .models import AccountProfile, AuditLog, Module
 from .services import set_module_enabled
+
+
+User = get_user_model()
+
+
+class AccountProfileInline(admin.StackedInline):
+    model = AccountProfile
+    extra = 0
+    can_delete = False
+    fields = (
+        'staff_type', 'pay_scheme', 'pay_level_code', 'designation_name',
+        'must_change_password', 'failed_attempts', 'locked_until',
+    )
+    readonly_fields = ('failed_attempts', 'locked_until')
+
+
+try:
+    admin.site.unregister(User)
+except admin.sites.NotRegistered:
+    pass
+
+
+@admin.register(User)
+class UserAdmin(DjangoUserAdmin):
+    add_form = UserCreationProfileForm
+    add_fieldsets = (
+        (None, {
+            'classes': ('wide',),
+            'fields': ('username', 'first_name', 'last_name', 'email', 'password1', 'password2'),
+        }),
+        ('Employment profile', {
+            'description': 'Select the staff type and approved pay details for this account.',
+            'fields': ('staff_type', 'pay_scheme', 'pay_level', 'designation'),
+        }),
+    )
+    inlines = (AccountProfileInline,)
 
 
 @admin.register(Module)
@@ -122,4 +161,9 @@ class AuditLogAdmin(admin.ModelAdmin):
 
 @admin.register(AccountProfile)
 class AccountProfileAdmin(admin.ModelAdmin):
-    list_display = ('user', 'must_change_password', 'failed_attempts', 'locked_until')
+    list_display = (
+        'user', 'staff_type', 'pay_scheme', 'pay_level_code', 'designation_name',
+        'must_change_password', 'failed_attempts', 'locked_until',
+    )
+    list_filter = ('staff_type', 'pay_scheme', 'must_change_password')
+    search_fields = ('user__username', 'user__email', 'designation_name', 'pay_level_code')

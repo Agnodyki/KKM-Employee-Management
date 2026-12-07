@@ -42,7 +42,6 @@
     <span class="kkm-context-links">
       <a href="{% url 'about' %}">About</a>
       <a href="{% url 'version_history' %}">Version history</a>
-      {% if user.is_staff %}<a href="{% url 'admin:salary_salaryconfiguration_templates' %}">Templates</a>{% endif %}
     </span>
   </div>
 {% endblock %}

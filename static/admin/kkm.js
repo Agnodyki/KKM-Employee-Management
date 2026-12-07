@@ -57,6 +57,44 @@
       input.addEventListener('input', function () { formatDateInput(input); });
     });
 
+    var staffType = document.getElementById('id_staff_type');
+    var payScheme = document.getElementById('id_pay_scheme');
+    if (staffType && payScheme) {
+      var payLevel = document.getElementById('id_pay_level');
+      var designation = document.getElementById('id_designation');
+      function updateProfileHints() {
+        var type = staffType.querySelector('input:checked');
+        var scale = payScheme.querySelector('input:checked');
+        var typeValue = type && type.value === 'teacher' ? 'teaching' : 'ministerial';
+        var scaleValue = scale ? scale.value : '';
+        if (payLevel) {
+          payLevel.setAttribute('aria-label', 'Pay level for ' + (scale ? scale.value : 'selected scale'));
+          Array.prototype.forEach.call(payLevel.options, function (option) {
+            var visible = !option.value || option.getAttribute('data-scheme') === scaleValue;
+            option.hidden = !visible;
+            if (!visible && option.selected) payLevel.value = '';
+          });
+        }
+        if (designation) {
+          designation.setAttribute('aria-label', 'Designation for ' + (type ? type.value : 'selected staff type'));
+          var level = payLevel ? payLevel.options[payLevel.selectedIndex] : null;
+          var levelCode = level ? level.getAttribute('data-level-code') : '';
+          Array.prototype.forEach.call(designation.options, function (option) {
+            var visible = !option.value || (
+              option.getAttribute('data-category') === typeValue &&
+              (!levelCode || option.getAttribute('data-level') === levelCode)
+            );
+            option.hidden = !visible;
+            if (!visible && option.selected) designation.value = '';
+          });
+        }
+      }
+      staffType.addEventListener('change', updateProfileHints);
+      payScheme.addEventListener('change', updateProfileHints);
+      if (payLevel) payLevel.addEventListener('change', updateProfileHints);
+      updateProfileHints();
+    }
+
     var sidebar = document.getElementById('nav-sidebar');
     if (sidebar) {
       var storedScroll = sessionStorage.getItem('kkm-nav-scroll-top');

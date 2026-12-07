@@ -245,9 +245,10 @@ AUTH_PASSWORD_VALIDATORS = [
 LANGUAGE_CODE = 'en-us'
 
 # Use the Indian date order throughout forms and the admin date calendar.
-# Keep ISO input as a compatibility fallback for existing bookmarks/API-style
-# form submissions; the locale format module supplies the display/parser order.
+# Machine-facing imports and endpoints may continue to use ISO explicitly, but
+# user-facing forms accept and display only the project date convention.
 FORMAT_MODULE_PATH = ['salarysoftware.formats']
+DATE_INPUT_FORMATS = ['%d/%m/%Y']
 
 TIME_ZONE = 'UTC'
 

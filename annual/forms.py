@@ -15,7 +15,7 @@ def current_tax_year_start(today=None):
 class AnnualReportForm(forms.Form):
     employee = forms.ModelChoiceField(queryset=Employee.objects.all())
     tax_year_start = forms.DateField(
-        input_formats=('%d/%m/%Y', '%Y-%m-%d'),
+        input_formats=('%d/%m/%Y',),
         help_text='Enter the first day of the tax year, for example 01/04/2026.',
         widget=forms.DateInput(
             format='%d/%m/%Y',

@@ -63,6 +63,14 @@ class AuditLog(models.Model):
 
 
 class AccountProfile(models.Model):
+    class StaffType(models.TextChoices):
+        TEACHER = 'teacher', 'Teacher'
+        MINISTERIAL = 'ministerial', 'Ministerial staff'
+
+    class PayScheme(models.TextChoices):
+        UGC = 'ugc_teaching', 'UGC scale'
+        STATE = 'kerala_state', 'Kerala State scale'
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -71,6 +79,10 @@ class AccountProfile(models.Model):
     must_change_password = models.BooleanField(default=False)
     failed_attempts = models.PositiveSmallIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
+    staff_type = models.CharField(max_length=20, choices=StaffType.choices, default=StaffType.MINISTERIAL)
+    pay_scheme = models.CharField(max_length=30, choices=PayScheme.choices, default=PayScheme.STATE)
+    pay_level_code = models.CharField(max_length=30, blank=True)
+    designation_name = models.CharField(max_length=160, blank=True)
 
     def __str__(self):
         return f'Account profile: {self.user.get_username()}'

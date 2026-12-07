@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from core.models import AuditLog, Module
 from core.permissions import can_view_tax_data
+from payscale.models import DARate, PayScheme
 
 from .forms import AmendmentApprovalForm, SalaryTemplateConfigurationForm
 from .models import (
@@ -21,7 +22,9 @@ from .reports import (
     pay_bill_excel,
     pay_bill_pdf,
     payslips_pdf,
+    sample_payslip_pdf,
 )
+from annual.reports import sample_annual_consolidated_pdf
 from .services import (
     approve_locked_month_amendment,
     authorize_salary_admin,
@@ -73,6 +76,7 @@ class SalaryMonthAdmin(SalaryAdmin):
         'processed_employee_ids',
         'processing_issues',
         'increment_warnings',
+        'da_rates_summary',
         'created_at',
         'updated_at',
     )
@@ -85,6 +89,7 @@ class SalaryMonthAdmin(SalaryAdmin):
                 'processed_employee_ids',
                 'processing_issues',
                 'increment_warnings',
+                'da_rates_summary',
             ),
         }),
         ('Lock details', {'fields': ('locked_by', 'locked_at')}),
@@ -124,6 +129,25 @@ class SalaryMonthAdmin(SalaryAdmin):
             else:
                 summary.append(issue)
         return summary
+
+    @admin.display(description='DA rates for this salary month')
+    def da_rates_summary(self, obj):
+        if not obj or not obj.month:
+            return 'Save the salary month to see the applicable DA rates.'
+        rows = []
+        labels = dict(PayScheme.choices)
+        for scheme in (PayScheme.UGC_TEACHING, PayScheme.KERALA_STATE):
+            rate = DARate.objects.filter(
+                scheme=scheme,
+                effective_from__lte=obj.month,
+                payable_from__lte=obj.month,
+            ).order_by('-payable_from', '-effective_from', '-pk').first()
+            label = labels.get(scheme, scheme)
+            if rate:
+                rows.append(f'{label}: {rate.percentage}% ({rate.order_reference})')
+            else:
+                rows.append(f'{label}: not configured')
+        return ' | '.join(rows)
 
     @staticmethod
     def _is_tax_issue(reason):
@@ -518,6 +542,16 @@ class SalaryConfigurationAdmin(SalaryAdmin):
                 self.admin_site.admin_view(self.templates_view),
                 name='salary_salaryconfiguration_templates',
             ),
+            path(
+                'templates/sample-salary-slip.pdf',
+                self.admin_site.admin_view(self.sample_salary_slip_view),
+                name='salary_salaryconfiguration_sample_salary_slip',
+            ),
+            path(
+                'templates/sample-consolidated-annual.pdf',
+                self.admin_site.admin_view(self.sample_consolidated_annual_view),
+                name='salary_salaryconfiguration_sample_consolidated_annual',
+            ),
         ]
         return custom + super().get_urls()
 
@@ -542,6 +576,16 @@ class SalaryConfigurationAdmin(SalaryAdmin):
             'opts': self.model._meta,
             'form': form,
         })
+
+    def sample_salary_slip_view(self, request):
+        if not self.has_change_permission(request):
+            raise PermissionDenied
+        return sample_payslip_pdf()
+
+    def sample_consolidated_annual_view(self, request):
+        if not self.has_change_permission(request):
+            raise PermissionDenied
+        return sample_annual_consolidated_pdf()
 
     def has_add_permission(self, request):
         return not SalaryConfiguration.objects.filter(pk=1).exists()
